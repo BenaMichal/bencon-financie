@@ -1,0 +1,1244 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BENCON – príjmy a výdavky</title>
+<style>
+:root{
+  color-scheme: light;
+  --bg:#f5f6f8; --surface:#ffffff; --surface-2:#f0f2f5; --border:#dde1e7;
+  --text:#191919; --text-2:#5f6670; --accent:#1f5fbf; --accent-text:#ffffff;
+  --inc:#257de0; --exp:#f47230; --pos:#0a7a2a; --neg:#c62828; --warn-bg:#fff6dd; --warn-border:#e9c35b;
+  --grid:#e6e8ec;
+  --c1:#257de0; --c2:#f47230; --c3:#00b894; --c4:#f2a600; --c5:#ee7fac; --c6:#008a17; --c7:#6a4ce2; --c8:#ec4647; --c-other:#9aa0a8;
+  --tax:#b7791f; --vat:#6a4ce2; --res:#0a7a2a; --trip-b:#0a8a3a; --trip-p:#f47230;
+  --t-dash:#257de0; --t-tx:#f47230; --t-month:#00a383; --t-tax:#d99400; --t-trips:#008a17; --t-cmp:#6a4ce2; --t-set:#7a828c;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#121417; --surface:#1b1e23; --surface-2:#23272e; --border:#343a43;
+    --text:#efefef; --text-2:#a3a9b2; --accent:#4d8ff0; --accent-text:#ffffff;
+    --inc:#338ced; --exp:#e76624; --pos:#4cc76a; --neg:#ef6b6b; --warn-bg:#3a3120; --warn-border:#8a6d22;
+    --grid:#2c3139;
+    --c1:#338ced; --c2:#e76624; --c3:#00a888; --c4:#d28e05; --c5:#e24d8b; --c6:#0aac23; --c7:#9887ef; --c8:#eb6263; --c-other:#6b717a;
+    --tax:#e0a42e; --vat:#9887ef; --res:#4cc76a; --trip-b:#3fbf63; --trip-p:#e76624;
+    --t-dash:#338ced; --t-tx:#e76624; --t-month:#00a888; --t-tax:#e0a42e; --t-trips:#0aac23; --t-cmp:#9887ef; --t-set:#9aa0a8;
+  }
+}
+:root[data-theme="dark"]{
+    color-scheme: dark;
+    --bg:#121417; --surface:#1b1e23; --surface-2:#23272e; --border:#343a43;
+    --text:#efefef; --text-2:#a3a9b2; --accent:#4d8ff0; --accent-text:#ffffff;
+    --inc:#338ced; --exp:#e76624; --pos:#4cc76a; --neg:#ef6b6b; --warn-bg:#3a3120; --warn-border:#8a6d22;
+    --grid:#2c3139;
+    --c1:#338ced; --c2:#e76624; --c3:#00a888; --c4:#d28e05; --c5:#e24d8b; --c6:#0aac23; --c7:#9887ef; --c8:#eb6263; --c-other:#6b717a;
+    --tax:#e0a42e; --vat:#9887ef; --res:#4cc76a; --trip-b:#3fbf63; --trip-p:#e76624;
+    --t-dash:#338ced; --t-tx:#e76624; --t-month:#00a888; --t-tax:#e0a42e; --t-trips:#0aac23; --t-cmp:#9887ef; --t-set:#9aa0a8;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
+header h1{font-size:17px;margin:0 8px 0 0;font-weight:650}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:12.5px;color:var(--text-2);background:var(--surface-2)}
+.dot{width:8px;height:8px;border-radius:50%;background:#999}
+.dot.ok{background:var(--pos)} .dot.dirty{background:#e0a000} .dot.off{background:var(--neg)}
+nav{display:flex;gap:2px;flex-wrap:wrap;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;font:inherit;color:var(--text-2);cursor:pointer}
+nav button.active{color:var(--text);border-bottom-color:var(--tc,var(--accent));font-weight:600;background:color-mix(in srgb,var(--tc) 10%,transparent)}
+nav button::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--tc);margin-right:7px;vertical-align:0}
+nav button:hover{color:var(--text)}
+nav [data-tab=dash]{--tc:var(--t-dash)} nav [data-tab=tx]{--tc:var(--t-tx)} nav [data-tab=month]{--tc:var(--t-month)} nav [data-tab=tax]{--tc:var(--t-tax)} nav [data-tab=trips]{--tc:var(--t-trips)} nav [data-tab=cmp]{--tc:var(--t-cmp)} nav [data-tab=set]{--tc:var(--t-set)}
+nav#tabs{background:color-mix(in srgb,var(--nav,var(--accent)) 16%,var(--surface));border-bottom:3px solid var(--nav,var(--border))}
+nav#tabs button.active{background:color-mix(in srgb,var(--tc) 30%,var(--surface));border-radius:8px 8px 0 0}
+/* farebné karty a riadky */
+.tile{border-left:5px solid var(--tk,var(--border))}
+.tile{background:color-mix(in srgb,var(--tk,transparent) 8%,var(--surface))}
+.tile .k::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--tk);margin-right:6px}
+.tk-inc{--tk:var(--inc)} .tk-exp{--tk:var(--exp)} .tk-res{--tk:var(--res)} .tk-neg{--tk:var(--neg)} .tk-tax{--tk:var(--tax)} .tk-vat{--tk:var(--vat)}
+.tiles-cap{font-size:12px;color:var(--text-2);margin:0 0 6px;text-transform:uppercase;letter-spacing:.04em}
+.card.ck{border-top:4px solid var(--ck)}
+.ck-inc{--ck:var(--inc)} .ck-exp{--ck:var(--exp)} .ck-res{--ck:var(--res)} .ck-tax{--ck:var(--tax)} .ck-vat{--ck:var(--vat)} .ck-info{--ck:var(--c3)} .ck-trips{--ck:var(--t-trips)}
+tr.ri td{background:color-mix(in srgb,var(--inc) 6%,transparent)} tr.ri td:first-child{border-left:4px solid var(--inc)}
+tr.re td{background:color-mix(in srgb,var(--exp) 6%,transparent)} tr.re td:first-child{border-left:4px solid var(--exp)}
+tr.rr td{background:color-mix(in srgb,var(--res) 7%,transparent)} tr.rr td:first-child{border-left:4px solid var(--res)}
+tr.rt td{background:color-mix(in srgb,var(--tax) 8%,transparent)} tr.rt td:first-child{border-left:4px solid var(--tax)}
+tr.rv td{background:color-mix(in srgb,var(--vat) 7%,transparent)} tr.rv td:first-child{border-left:4px solid var(--vat)}
+tr.ri.sum td{background:color-mix(in srgb,var(--inc) 16%,var(--surface))} tr.re.sum td{background:color-mix(in srgb,var(--exp) 16%,var(--surface))}
+tr.rr.sum td{background:color-mix(in srgb,var(--res) 16%,var(--surface))} tr.rt.sum td{background:color-mix(in srgb,var(--tax) 18%,var(--surface))} tr.rv.sum td{background:color-mix(in srgb,var(--vat) 16%,var(--surface))}
+tr.sec td{font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding-top:14px;border-bottom:2px solid var(--sc)}
+tr.sec td span{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--sc);margin-right:7px;vertical-align:-1px}
+tr.sec-inc{--sc:var(--inc)} tr.sec-exp{--sc:var(--exp)} tr.sec-res{--sc:var(--res)} tr.sec-tax{--sc:var(--tax)} tr.sec-vat{--sc:var(--vat)}
+tr.grand td{font-size:15px;font-weight:700;background:color-mix(in srgb,var(--tax) 24%,var(--surface));border-top:2px solid var(--tax)}
+/* kniha jázd */
+tr.trip-b td:first-child{border-left:4px solid var(--trip-b)} tr.trip-b td{background:color-mix(in srgb,var(--trip-b) 5%,transparent)}
+tr.trip-p td:first-child{border-left:4px solid var(--trip-p)} tr.trip-p td{background:color-mix(in srgb,var(--trip-p) 12%,transparent);font-style:italic}
+.pill{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;font-weight:600;font-style:normal}
+.pill-b{background:color-mix(in srgb,var(--trip-b) 18%,transparent);color:var(--text)} .pill-p{background:color-mix(in srgb,var(--trip-p) 25%,transparent);color:var(--text)}
+tr.trip-total td{font-size:15px;font-weight:700;background:color-mix(in srgb,var(--trip-b) 20%,var(--surface));border-top:3px solid var(--trip-b);padding-top:9px;padding-bottom:9px}
+.theme-sw{display:inline-flex}
+main{padding:16px;max-width:1400px;margin:0 auto}
+.spacer{flex:1}
+button,.btn{font:inherit;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+button.danger{color:var(--neg)}
+button.small{padding:2px 8px;font-size:12.5px}
+input,select,textarea{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:5px 8px;max-width:100%}
+input[type=checkbox]{width:auto}
+label{display:block;font-size:12.5px;color:var(--text-2)}
+label > input,label > select,label > textarea{display:block;width:100%;margin-top:2px;color:var(--text)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 10px}
+.card h3{font-size:13.5px;margin:14px 0 6px}
+.grid{display:grid;gap:16px}
+.grid > *{min-width:0}
+.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.tile .k{font-size:12px;color:var(--text-2)}
+.tile .v{font-size:21px;font-weight:650;margin-top:2px;font-variant-numeric:tabular-nums}
+.tile .s{font-size:12px;color:var(--text-2);margin-top:2px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+th{font-size:12px;color:var(--text-2);font-weight:600;background:var(--surface-2);position:sticky;top:0}
+td.num,th.num{text-align:right}
+td.wrap{white-space:normal;min-width:160px}
+tr.sum td{font-weight:650;background:var(--surface-2)}
+tr.sum td .note{font-weight:400}
+tr.sub td{color:var(--text-2)}
+tr.section td{font-weight:650;padding-top:12px;border-bottom:2px solid var(--border)}
+tbody tr:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .muted{color:var(--text-2)}
+.badge{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:999px;border:1px solid var(--border);color:var(--text-2)}
+.badge.inc{border-color:var(--inc);color:var(--inc)} .badge.exp{border-color:var(--exp);color:var(--exp)}
+.banner{background:var(--warn-bg);border:1px solid var(--warn-border);border-radius:10px;padding:10px 14px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.note{font-size:12.5px;color:var(--text-2)}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+dialog{border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);padding:18px;width:min(560px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+.legend{display:flex;gap:14px;font-size:12.5px;color:var(--text-2);margin-bottom:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.chart{position:relative}
+.chart svg{width:100%;height:auto;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:3}
+.pie-wrap{display:grid;grid-template-columns:minmax(180px,260px) 1fr;gap:16px;align-items:center}
+.pie-legend td{border-bottom:1px solid var(--border);white-space:normal}
+.pie-legend td.num{white-space:nowrap}
+.pie-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px;vertical-align:-1px}
+@media (max-width:640px){ .pie-wrap{grid-template-columns:1fr} }
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:7px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:4px 12px;background:var(--surface)}
+.seg button + button{border-left:1px solid var(--border)}
+.seg button.on{background:var(--accent);color:var(--accent-text)}
+.win{color:var(--pos);font-weight:650}
+.cmp-in{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.cmp-in label{padding:8px 10px;border-radius:8px;border-left:4px solid}
+.in-inc{background:color-mix(in srgb,var(--pos) 10%,var(--surface));border-color:var(--pos)!important}
+.in-exp{background:color-mix(in srgb,var(--exp) 12%,var(--surface));border-color:var(--exp)!important}
+.in-sub{background:color-mix(in srgb,var(--exp) 5%,var(--surface));border-color:color-mix(in srgb,var(--exp) 45%,var(--surface))!important;margin-left:14px}
+tr.r-inc td:first-child{border-left:4px solid var(--pos)} tr.r-exp td:first-child{border-left:4px solid var(--exp)}
+.col-card{border-top:5px solid}
+.col-sro{border-top-color:var(--c1)} .col-zmin{border-top-color:var(--c3)} .col-zreg{border-top-color:var(--c7)}
+
+.col-sro-head{border-bottom:3px solid var(--c1)!important} .col-zmin-head{border-bottom:3px solid var(--c3)!important} .col-zreg-head{border-bottom:3px solid var(--c7)!important}
+.col-sro-bg{background:color-mix(in srgb,var(--c1) 7%,transparent)} .col-zmin-bg{background:color-mix(in srgb,var(--c3) 7%,transparent)} .col-zreg-bg{background:color-mix(in srgb,var(--c7) 7%,transparent)}
+.calc td:first-child{white-space:normal}
+.calc td.num{width:150px}
+.bar{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin-top:4px}
+.bar > span{display:block;height:100%;background:var(--accent)}
+.bar > span.over{background:var(--neg)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 16px;border-radius:8px;font-size:13px;z-index:20;display:none}
+#print-root{display:none}
+@media (max-width:640px){ main{padding:12px 16px} .tile .v{font-size:18px} }
+@media print{
+  body{background:#fff;color:#000}
+  body > *:not(#print-root){display:none !important}
+  #print-root{display:block;font-size:10.5pt}
+  #print-root table{width:100%}
+  #print-root th{background:#eee;color:#000;position:static}
+  #print-root th,#print-root td{border:1px solid #999;padding:3px 5px}
+  #print-root h1{font-size:14pt;margin:0 0 6px}
+  #print-root .ph{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px;margin-bottom:8px}
+  #print-root .sign{margin-top:28px;display:flex;justify-content:space-between}
+  @page{size:A4 landscape;margin:12mm}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="h-company">BENCON s.r.o.</h1>
+  <label style="display:flex;align-items:center;gap:6px">Rok <select id="year-sel"></select></label>
+  <span class="chip" id="file-chip" title=""><span class="dot" id="file-dot"></span><span id="file-status">Bez súboru</span></span>
+  <span class="spacer"></span>
+  <button id="btn-theme" title="Prepnúť svetlú / tmavú tému" aria-label="Prepnúť tému" style="display:inline-flex;align-items:center;gap:6px"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>Téma</button>
+  <button id="btn-open">Otvoriť súbor</button>
+  <button id="btn-save" class="primary">Uložiť</button>
+</header>
+<nav id="tabs">
+  <button data-tab="dash" class="active">Prehľad</button>
+  <button data-tab="tx">Príjmy a výdavky</button>
+  <button data-tab="month">Mesačný prehľad</button>
+  <button data-tab="tax">Dane a odhady</button>
+  <button data-tab="trips">Kniha jázd</button>
+  <button data-tab="cmp">S.r.o. vs živnosť</button>
+  <button data-tab="set">Nastavenia</button>
+</nav>
+<main id="main"></main>
+<dialog id="dlg"><form method="dialog" id="dlg-form"></form></dialog>
+<div class="toast" id="toast"></div>
+<div id="print-root"></div>
+<input type="file" id="file-input" accept=".json,application/json" hidden>
+
+<script>
+"use strict";
+/* ============================================================
+   Dáta a predvolené hodnoty
+   ============================================================ */
+const APP_VERSION = 1;
+const MONTHS = ['Január','Február','Marec','Apríl','Máj','Jún','Júl','August','September','Október','November','December'];
+const MON_SHORT = ['jan','feb','mar','apr','máj','jún','júl','aug','sep','okt','nov','dec'];
+
+function defaultData(){
+  return {
+    app:'bencon-financie', version:APP_VERSION, updatedAt:null,
+    settings:{
+      companyName:'BENCON s.r.o.', ico:'53001621', dic:'', icdph:'', vatMode:'7a',
+      year:new Date().getFullYear(),
+      tax:{
+        bands:[{upTo:100000,rate:10},{upTo:5000000,rate:21},{upTo:null,rate:24}],
+        licence:[{upTo:50000,amount:340},{upTo:250000,amount:960},{upTo:500000,amount:1920},{upTo:null,amount:3840}],
+        licenceEnabled:true, dividendRate:7, divV2:true, dividendShare:100,
+        vatThreshold:50000, vatHardThreshold:62500,
+        advanceQuarterly:5000, advanceMonthly:16600,
+        projection:'avg', manualIncome:0, manualExpense:0
+      },
+      compare:{ v:3, revenue:null, costs:null, odvody:null, accountant:null,
+        spMin:null, zpMin:null, spReg:null, zpReg:null, accountantSzco:0,
+        spRate:33.15, zpRate:16, coef:1.486, minBase:762, maxBaseSp:16764,
+        zm:284.13, flatRate:60, flatMax:20000, szcoLowRate:15, lowRateLimit:100000, fo1:19, fo2:25 },
+      vehicle:{ecv:'AA661TM', type:'Súkromné', kind:'Osobné', consumption:6.3, fuel:'benzín', rate:0.313, fuelPrice:1.949, driver:'', ratesByYear:{'2026':0.313}, fuelByMonth:{}}
+    },
+    categories:[
+      {id:'prov_uvery',name:'Provízie – úvery a hypotéky',type:'income',deductible:true,budget:0},
+      {id:'prov_poistenie',name:'Provízie – poistenie',type:'income',deductible:true,budget:0},
+      {id:'prov_investicie',name:'Provízie – investície',type:'income',deductible:true,budget:0},
+      {id:'prijmy',name:'Príjmy z podnikania – ostatné',type:'income',deductible:true,budget:0},
+      {id:'ostatne_prijmy',name:'Ostatné príjmy (úroky, iné)',type:'income',deductible:true,budget:0},
+      {id:'cestovne',name:'Cestovné náhrady (kniha jázd)',type:'expense',deductible:true,budget:0},
+      {id:'mzdy',name:'Mzdy',type:'expense',deductible:true,budget:0},
+      {id:'odvody',name:'Odvody (sociálne a zdravotné)',type:'expense',deductible:true,budget:0},
+      {id:'kancelaria',name:'Nájom kancelárie',type:'expense',deductible:true,budget:0},
+      {id:'garaz',name:'Nájom garáže',type:'expense',deductible:true,budget:0},
+      {id:'zariadenie',name:'Nájom zariadenia',type:'expense',deductible:true,budget:0},
+      {id:'telefon',name:'Telefón a internet',type:'expense',deductible:true,budget:0},
+      {id:'vzdelavanie',name:'Semináre a vzdelávanie',type:'expense',deductible:true,budget:0},
+      {id:'softver',name:'Softvér a AI služby',type:'expense',deductible:true,budget:0},
+      {id:'marketing',name:'Marketing a reklama',type:'expense',deductible:true,budget:0},
+      {id:'material',name:'Kancelársky a spotrebný materiál',type:'expense',deductible:true,budget:0},
+      {id:'majetok',name:'Drobný majetok a elektronika',type:'expense',deductible:true,budget:0},
+      {id:'uctovnictvo',name:'Účtovníctvo a daňové služby',type:'expense',deductible:true,budget:0},
+      {id:'poplatky',name:'Dane, poplatky a poštovné',type:'expense',deductible:true,budget:0},
+      {id:'doprava',name:'Doprava (MHD, parkovanie)',type:'expense',deductible:true,budget:0},
+      {id:'reprezentacia',name:'Občerstvenie pre klientov (reprezentácia, nedaňové)',type:'expense',deductible:false,budget:0},
+      {id:'ostatne',name:'Ostatné výdavky',type:'expense',deductible:true,budget:0}
+    ],
+    transactions:[],
+    trips:[]
+  };
+}
+
+let data = defaultData();
+let state = { period:'m', tab:'dash', txMonth:'all', txType:'all', txCat:'all', txSearch:'', tripMonth:null };
+
+/* ============================================================
+   Pomocné funkcie
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id'+Date.now()+Math.random().toString(16).slice(2));
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const fmtEUR = new Intl.NumberFormat('sk-SK',{style:'currency',currency:'EUR'});
+const fmtNum = new Intl.NumberFormat('sk-SK',{maximumFractionDigits:2});
+const eur = n => fmtEUR.format(n || 0);
+const fmt3 = new Intl.NumberFormat('sk-SK',{maximumFractionDigits:3});
+const num3 = n => fmt3.format(n || 0);
+const num = n => fmtNum.format(n || 0);
+const pct = n => (isFinite(n) ? fmtNum.format(r2(n)) : '–') + ' %';
+const parseNum = v => { const n = parseFloat(String(v ?? '').replace(/\s/g,'').replace(',','.')); return isNaN(n) ? 0 : n; };
+const normTxt = s => String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
+const fmtDate = d => d ? d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4) : '';
+const ym = d => d.slice(0,7);
+const monthIdx = d => parseInt(d.slice(5,7),10) - 1;
+const todayStr = () => { const t=new Date(); return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); };
+const daysIn = (y,m) => new Date(y, m+1, 0).getDate(); // m 0-based
+const catById = id => data.categories.find(c => c.id === id);
+const catName = id => catById(id)?.name || '(bez kategórie)';
+const year = () => data.settings.year;
+
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(()=>t.style.display='none',2600); }
+
+/* Suma bez DPH (u neplatiteľa = celá suma) */
+/* Režim DPH: 'none' = neplatiteľ, 'payer' = platiteľ s odpočtom, '7a' = registrovaný podľa § 7a
+   (oslobodená činnosť – DPH zo služieb zo zahraničia sa samozdaňuje a je nákladom, bez odpočtu) */
+const vatMode = () => data.settings.vatMode || 'none';
+const rcRate = t => (t.vatRate || 23);
+const netOf = t => { const m=vatMode();
+  if(m==='payer') return t.amount / (1 + (t.vatRate||0)/100);
+  if(m==='7a' && t.type==='expense' && t.reverseCharge) return t.amount * (1 + rcRate(t)/100);
+  return t.amount; };
+const vatOf = t => { const m=vatMode();
+  if(m==='payer') return t.amount - t.amount / (1 + (t.vatRate||0)/100);
+  if(m==='7a' && t.type==='expense' && t.reverseCharge) return t.amount * rcRate(t)/100;
+  return 0; };
+const yearTx = y => data.transactions.filter(t => t.date && t.date.startsWith(String(y)));
+
+/* ============================================================
+   Ukladanie – súbor JSON (OneDrive) cez File System Access API
+   ============================================================ */
+const fsSupported = 'showOpenFilePicker' in window;
+let fileHandle = null, fileLastMod = 0, dirty = false, saveTimer = null, saving = false, pendingHandle = null;
+
+function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open('bencon-financie',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function idbSet(k,v){ try{ const db=await idb(); await new Promise((res,rej)=>{ const tx=db.transaction('kv','readwrite'); tx.objectStore('kv').put(v,k); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); }catch(e){ console.warn(e); } }
+async function idbGet(k){ try{ const db=await idb(); return await new Promise((res,rej)=>{ const tx=db.transaction('kv','readonly'); const q=tx.objectStore('kv').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }catch(e){ return null; } }
+
+function backupLocal(){ try{ localStorage.setItem('bencon-backup', JSON.stringify(data)); }catch(e){} }
+
+function setStatus(){
+  const dot=$('#file-dot'), st=$('#file-status'), chip=$('#file-chip');
+  if(!fileHandle){ dot.className='dot off'; st.textContent = fsSupported ? 'Bez súboru – len v prehliadači' : 'Bez súboru (záloha: Stiahnuť)'; chip.title='Dáta sú zatiaľ len v tomto prehliadači. Otvorte alebo vytvorte JSON súbor v priečinku OneDrive.'; return; }
+  chip.title = 'Súbor: ' + fileHandle.name;
+  if(saving){ dot.className='dot dirty'; st.textContent='Ukladám…'; }
+  else if(dirty){ dot.className='dot dirty'; st.textContent=fileHandle.name+' – neuložené'; }
+  else { dot.className='dot ok'; st.textContent=fileHandle.name+' – uložené'; }
+}
+
+function changed(){
+  data.updatedAt = new Date().toISOString();
+  dirty = true; backupLocal(); setStatus();
+  if(fileHandle){ clearTimeout(saveTimer); saveTimer = setTimeout(()=>saveFile(), 900); }
+}
+
+function migrate(d){
+  const base = defaultData();
+  const out = Object.assign(base, d);
+  out.settings = Object.assign(defaultData().settings, d.settings||{});
+  out.settings.tax = Object.assign(defaultData().settings.tax, (d.settings||{}).tax||{});
+  const savedTax = (d.settings||{}).tax || {};
+  if(!savedTax.divV2){ if(savedTax.dividendRate===10 || savedTax.dividendRate==null) out.settings.tax.dividendRate = 7; }
+  out.settings.tax.divV2 = true;
+  const savedCmp = (d.settings||{}).compare;
+  out.settings.compare = Object.assign(defaultData().settings.compare, savedCmp && savedCmp.v===3 ? savedCmp : {});
+  out.settings.vehicle = Object.assign(defaultData().settings.vehicle, (d.settings||{}).vehicle||{});
+  { // sadzby podľa roka a ceny PHM podľa mesiaca – doplniť z existujúcich jázd
+    const V=out.settings.vehicle, sv=(d.settings||{}).vehicle||{};
+    const mode = arr => { const c={}; arr.forEach(x=>c[x]=(c[x]||0)+1); return +Object.keys(c).sort((a,b)=>c[b]-c[a])[0]; };
+    const bt = (out.trips||[]).filter(t=>t.business);
+    if(!sv.ratesByYear){ V.ratesByYear={}; const g={}; bt.forEach(t=>(g[t.date.slice(0,4)] ||= []).push(t.rate)); for(const y in g) V.ratesByYear[y]=mode(g[y]); if(!Object.keys(V.ratesByYear).length) V.ratesByYear[String(new Date().getFullYear())]=V.rate; }
+    if(!sv.fuelByMonth){ V.fuelByMonth={}; const g={}; bt.forEach(t=>(g[t.date.slice(0,7)] ||= []).push(t.fuelPrice)); for(const m in g) V.fuelByMonth[m]=mode(g[m]); }
+  }
+  out.categories = Array.isArray(d.categories) && d.categories.length ? d.categories : base.categories;
+  out.transactions = Array.isArray(d.transactions) ? d.transactions : [];
+  out.trips = Array.isArray(d.trips) ? d.trips : [];
+  if(!out.settings.vatMode || (d.settings && d.settings.vatPayer!==undefined && !d.settings.vatMode)) out.settings.vatMode = (d.settings||{}).vatPayer ? 'payer' : (out.settings.vatMode||'none');
+  delete out.settings.vatPayer;
+  out.version = APP_VERSION;
+  return out;
+}
+
+async function verifyPerm(h, ask){
+  const opts={mode:'readwrite'};
+  if((await h.queryPermission(opts))==='granted') return true;
+  if(ask && (await h.requestPermission(opts))==='granted') return true;
+  return false;
+}
+
+async function loadFromHandle(h){
+  const f = await h.getFile();
+  const txt = await f.text();
+  let parsed;
+  try{ parsed = txt.trim() ? JSON.parse(txt) : {}; }catch(e){ alert('Súbor nie je platný JSON: '+e.message); return false; }
+  data = migrate(parsed);
+  fileHandle = h; fileLastMod = f.lastModified; dirty = false; pendingHandle = null;
+  await idbSet('handle', h);
+  backupLocal(); render(); setStatus();
+  toast('Načítané: '+h.name);
+  return true;
+}
+
+async function openFile(){
+  if(dirty && !confirm('Máte neuložené zmeny. Otvorením iného súboru sa stratia. Pokračovať?')) return;
+  if(!fsSupported){ $('#file-input').click(); return; }
+  try{
+    const [h] = await window.showOpenFilePicker({types:[{description:'JSON dáta',accept:{'application/json':['.json']}}]});
+    if(!(await verifyPerm(h,true))){ alert('Bez povolenia na zápis nebude možné ukladať.'); }
+    await loadFromHandle(h);
+  }catch(e){ if(e.name!=='AbortError') alert('Chyba pri otváraní: '+e.message); }
+}
+
+async function newFile(){
+  if(!fsSupported){ downloadJSON(); return; }
+  try{
+    const h = await window.showSaveFilePicker({suggestedName:'bencon-data.json',types:[{description:'JSON dáta',accept:{'application/json':['.json']}}]});
+    fileHandle = h; fileLastMod = 0; await idbSet('handle', h);
+    await saveFile(true); render();
+  }catch(e){ if(e.name!=='AbortError') alert('Chyba: '+e.message); }
+}
+
+async function saveFile(force){
+  if(!fileHandle){ if(!fsSupported){ downloadJSON(); return; } return newFile(); }
+  clearTimeout(saveTimer);
+  try{
+    saving = true; setStatus();
+    if(!(await verifyPerm(fileHandle,true))) throw new Error('Chýba povolenie na zápis do súboru.');
+    const cur = await fileHandle.getFile();
+    if(!force && fileLastMod && cur.lastModified > fileLastMod + 1000){
+      saving=false;
+      const ok = confirm('Súbor '+fileHandle.name+' sa medzitým zmenil (napr. synchronizácia OneDrive z iného počítača).\n\nOK = prepísať ho mojimi zmenami\nZrušiť = nechať tak (môžete ho znovu otvoriť)');
+      if(!ok){ setStatus(); return; }
+    }
+    const w = await fileHandle.createWritable();
+    await w.write(JSON.stringify(data, null, 1));
+    await w.close();
+    fileLastMod = (await fileHandle.getFile()).lastModified;
+    dirty = false;
+  }catch(e){ console.error(e); toast('Uloženie zlyhalo: '+e.message); }
+  saving = false; setStatus();
+}
+
+function downloadJSON(){
+  const blob = new Blob([JSON.stringify(data,null,1)],{type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'bencon-data-'+todayStr()+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  if(!fileHandle){ dirty=false; setStatus(); }
+}
+
+$('#file-input').addEventListener('change', async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{ data = migrate(JSON.parse(await f.text())); backupLocal(); dirty=false; render(); setStatus(); toast('Načítané: '+f.name); }
+  catch(err){ alert('Súbor nie je platný JSON: '+err.message); }
+  e.target.value='';
+});
+
+/* Pri návrate do okna skontrolovať, či OneDrive nezmenil súbor */
+window.addEventListener('focus', async () => {
+  if(!fileHandle || saving) return;
+  try{
+    if((await fileHandle.queryPermission({mode:'readwrite'}))!=='granted') return;
+    const f = await fileHandle.getFile();
+    if(fileLastMod && f.lastModified > fileLastMod + 1000){
+      if(!dirty){ await loadFromHandle(fileHandle); toast('Súbor bol zmenený inde – načítaná nová verzia'); }
+      else if(confirm('Súbor sa zmenil mimo aplikácie a vy máte neuložené zmeny.\nOK = načítať verziu zo súboru (vaše zmeny sa stratia)\nZrušiť = ponechať vaše zmeny')) await loadFromHandle(fileHandle);
+    }
+  }catch(e){}
+});
+window.addEventListener('beforeunload', e => { if(dirty){ e.preventDefault(); e.returnValue=''; } });
+
+/* ============================================================
+   Výpočty
+   ============================================================ */
+function monthlyTotals(y){
+  const inc = Array(12).fill(0), exp = Array(12).fill(0), expDed = Array(12).fill(0), vatOut=Array(12).fill(0), vatIn=Array(12).fill(0);
+  const byCat = {};
+  for(const t of yearTx(y)){
+    const m = monthIdx(t.date), n = netOf(t);
+    (byCat[t.categoryId] ||= Array(12).fill(0))[m] += n;
+    if(t.type==='income'){ inc[m]+=n; vatOut[m]+=vatOf(t); }
+    else { exp[m]+=n; if(vatMode()==='7a') vatOut[m]+=vatOf(t); else vatIn[m]+=vatOf(t); if(catById(t.categoryId)?.deductible!==false) expDed[m]+=n; }
+  }
+  return {inc, exp, expDed, byCat, vatOut, vatIn};
+}
+const sum = a => a.reduce((s,x)=>s+x,0);
+
+function monthsWithData(y){
+  const ms = yearTx(y).map(t=>monthIdx(t.date));
+  return ms.length ? Math.max(...ms)+1 : 0;
+}
+
+function bandRate(revenue){
+  for(const b of data.settings.tax.bands){ if(b.upTo==null || revenue <= b.upTo) return b.rate; }
+  return data.settings.tax.bands.at(-1).rate;
+}
+function licenceFor(revenue){
+  for(const b of data.settings.tax.licence){ if(b.upTo==null || revenue <= b.upTo) return b.amount; }
+  return 0;
+}
+
+function taxCalc(y, mode){
+  const T = data.settings.tax; mode = mode || T.projection;
+  const mt = monthlyTotals(y);
+  const realInc = sum(mt.inc), realExp = sum(mt.exp), realDed = sum(mt.expDed);
+  const mwd = monthsWithData(y), remaining = Math.max(0, 12 - mwd);
+  let projInc = 0, projExp = 0;
+  if(mode==='avg' && mwd>0){ projInc = realInc/mwd*remaining; projExp = realDed/mwd*remaining; }
+  if(mode==='manual'){ projInc = parseNum(T.manualIncome); projExp = parseNum(T.manualExpense); }
+  const revenue = realInc + projInc;
+  const expenses = realExp + projExp;
+  const deductible = realDed + projExp;
+  const nonDed = realExp - realDed;
+  const vh = revenue - expenses;                      // účtovný výsledok hospodárenia
+  const base = Math.max(0, revenue - deductible);     // základ dane (zjednodušene)
+  const rate = bandRate(revenue);
+  const taxComputed = base * rate/100;
+  const licence = T.licenceEnabled ? licenceFor(revenue) : 0;
+  const tax = Math.max(taxComputed, licence);
+  const profitAfterTax = vh - tax;
+  const divGross = Math.max(0, profitAfterTax) * (T.dividendShare/100);
+  const divTax = divGross * T.dividendRate/100;
+  const divNet = divGross - divTax;
+  const total = tax + divTax;
+  let advances = 'žiadne', advanceAmt = 0;
+  if(tax > T.advanceMonthly){ advances='mesačné'; advanceAmt = tax/12; }
+  else if(tax > T.advanceQuarterly){ advances='štvrťročné'; advanceAmt = tax/4; }
+  const marginal = rate/100 + (1-rate/100)*(T.dividendRate/100)*(T.dividendShare/100);
+  return {mt, realInc, realExp, realDed, nonDed, mwd, remaining, projInc, projExp, revenue, expenses, deductible, vh, base, rate, taxComputed, licence, tax, profitAfterTax, divGross, divTax, divNet, total, advances, advanceAmt, marginal, mode};
+}
+
+/* Obrat za posledných 12 mesiacov (pre registráciu DPH) */
+function rolling12(){
+  const now = new Date(); const out=[];
+  for(let i=11;i>=0;i--){ const d=new Date(now.getFullYear(), now.getMonth()-i, 1); out.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')); }
+  const set = new Set(out);
+  return { from: out[0], to: out.at(-1), total: data.transactions.filter(t=>t.type==='income' && set.has(ym(t.date))).reduce((s,t)=>s+netOf(t),0) };
+}
+
+/* Kniha jázd */
+const tripKm = t => Math.max(0, (t.kmEnd||0) - (t.kmStart||0));
+const tripFuel = t => t.business ? tripKm(t) * (t.consumption||0)/100 * (t.fuelPrice||0) : 0;
+const tripKmComp = t => t.business ? tripKm(t) * (t.rate||0) : 0;
+function rateFor(date){ const V=data.settings.vehicle, r=V.ratesByYear||{}, y=+String(date).slice(0,4); const ys=Object.keys(r).map(Number).filter(k=>k<=y).sort((a,b)=>b-a); if(ys.length) return r[ys[0]]; const any=Object.keys(r).map(Number).sort((a,b)=>a-b); return any.length ? r[any[0]] : (V.rate||0); }
+function fuelFor(date){ const V=data.settings.vehicle, f=V.fuelByMonth||{}, m=String(date).slice(0,7); const ks=Object.keys(f).filter(k=>k<=m && f[k]>0).sort(); return ks.length ? f[ks.at(-1)] : (V.fuelPrice||0); }
+function applyToTrips(field, prefix, value, label){
+  const list = data.trips.filter(t=>t.business && t.date.startsWith(prefix) && t[field]!==value);
+  if(list.length && confirm(`Prepočítať aj ${list.length} už zapísaných služobných jázd za ${label} na ${num3(value)}?`)) list.forEach(t=>t[field]=value);
+}
+const tripsOf = ymStr => data.trips.filter(t=>ym(t.date)===ymStr).sort((a,b)=>a.date.localeCompare(b.date) || a.kmStart-b.kmStart);
+function tripTotals(list){
+  let kmB=0, kmP=0, fuel=0, kmc=0;
+  for(const t of list){ if(t.business) kmB+=tripKm(t); else kmP+=tripKm(t); fuel+=tripFuel(t); kmc+=tripKmComp(t); }
+  return {kmB, kmP, fuel:r2(fuel), kmc:r2(kmc), total:r2(fuel+kmc)};
+}
+
+/* ============================================================
+   Vykresľovanie
+   ============================================================ */
+function render(){
+  $('#h-company').textContent = data.settings.companyName || 'Moja s.r.o.';
+  document.title = (data.settings.companyName||'s.r.o.') + ' – príjmy a výdavky';
+  const ys = new Set([year(), new Date().getFullYear(), ...data.transactions.map(t=>+t.date.slice(0,4)), ...data.trips.map(t=>+t.date.slice(0,4))]);
+  $('#year-sel').innerHTML = [...ys].filter(Boolean).sort().map(y=>`<option ${y===year()?'selected':''}>${y}</option>`).join('');
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active', b.dataset.tab===state.tab));
+  const views = {dash:viewDash, tx:viewTx, month:viewMonth, tax:viewTax, trips:viewTrips, cmp:viewCompare, set:viewSettings};
+  $('#main').dataset.view = state.tab;
+  $('#tabs').style.setProperty('--nav', `var(--t-${state.tab})`);
+  $('#main').innerHTML = bannerHTML() + views[state.tab]();
+  afterRender[state.tab]?.();
+  setStatus();
+}
+const afterRender = {};
+
+function bannerHTML(){
+  if(fileHandle) return '';
+  if(pendingHandle) return `<div class="banner"><b>Naposledy použitý súbor: ${esc(pendingHandle.name)}</b><span class="note">Chrome z bezpečnostných dôvodov potrebuje jedno kliknutie na povolenie prístupu.</span><button class="primary" data-act="reconnect">Pokračovať so súborom</button><button data-act="open">Otvoriť iný</button></div>`;
+  return `<div class="banner"><b>Dáta zatiaľ nie sú uložené v súbore.</b><span class="note">${fsSupported ? 'Otvorte existujúci JSON alebo vytvorte nový v priečinku OneDrive – potom sa každá zmena uloží automaticky.' : 'Tento prehliadač nepodporuje priamy zápis do súboru. Použite Chrome alebo Edge, prípadne ukladajte cez „Stiahnuť zálohu“.'}</span><button class="primary" data-act="open">Otvoriť súbor</button>${fsSupported?'<button data-act="new">Vytvoriť nový súbor</button>':''}</div>`;
+}
+
+/* ---------- Prehľad ---------- */
+function viewDash(){
+  const y = year(), tc = taxCalc(y), mt = tc.mt;
+  const vh = tc.realInc - tc.realExp;
+  const r12 = rolling12();
+  const cats = data.categories.filter(c=>c.type==='expense').map(c=>({c, v:sum(mt.byCat[c.id]||[0])})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  const maxCat = Math.max(1, ...cats.map(x=>Math.max(x.v, x.c.budget||0)));
+  const vatTile = vatMode()==='payer'
+    ? `<div class="tile tk-vat"><div class="k">DPH za rok (výstup − vstup)</div><div class="v">${eur(sum(mt.vatOut)-sum(mt.vatIn))}</div><div class="s">platiteľ DPH</div></div>`
+    : vatMode()==='7a'
+    ? `<div class="tile tk-vat"><div class="k">DPH zo zahraničia ${y} (samozdanenie)</div><div class="v">${eur(sum(mt.vatOut))}</div><div class="s">registrácia § 7a – bez odpočtu, je nákladom</div></div>`
+    : `<div class="tile tk-vat"><div class="k">Obrat za 12 mesiacov (limit DPH)</div><div class="v">${eur(r12.total)}</div><div class="s">${pct(r12.total/data.settings.tax.vatThreshold*100)} z ${eur(data.settings.tax.vatThreshold)}</div></div>`;
+  return `
+  <div class="tiles">
+    <div class="tile tk-inc"><div class="k">Príjmy ${y} – kumulatív</div><div class="v">${eur(tc.realInc)}</div><div class="s">${tc.mwd} ${tc.mwd===1?'mesiac':'mesiacov'} s dátami</div></div>
+    <div class="tile tk-exp"><div class="k">Výdavky ${y} – kumulatív</div><div class="v">${eur(tc.realExp)}</div><div class="s">z toho nedaňové ${eur(tc.nonDed)}</div></div>
+    <div class="tile ${vh<0?'tk-neg':'tk-res'}"><div class="k">Výsledok (zisk) – kumulatív</div><div class="v ${vh<0?'neg':''}">${eur(vh)}</div><div class="s">marža ${tc.realInc?pct(vh/tc.realInc*100):'–'}</div></div>
+    <div class="tile tk-tax"><div class="k">Odhad dane z príjmov PO</div><div class="v">${eur(tc.tax)}</div><div class="s">sadzba ${tc.rate} %, ${tc.mode==='none'?'len skutočnosť':'s projekciou do konca roka'}</div></div>
+    <div class="tile tk-tax"><div class="k">Daň + daň z dividend</div><div class="v">${eur(tc.total)}</div><div class="s">čistá dividenda ${eur(tc.divNet)}</div></div>
+    ${vatTile}
+  </div>
+  <div class="grid g2">
+    <div class="card"><div class="toolbar" style="margin-bottom:4px"><h2 style="margin:0">Príjmy a výdavky ${state.period==='q'?'po kvartáloch':'po mesiacoch'}</h2><span class="spacer"></span>
+      <div class="seg"><button data-act="period" data-v="m" class="${state.period!=='q'?'on':''}">Mesiace</button><button data-act="period" data-v="q" class="${state.period==='q'?'on':''}">Kvartály</button></div></div>
+      <div class="legend"><span><i style="background:var(--inc)"></i>Príjmy</span><span><i style="background:var(--exp)"></i>Výdavky</span></div>
+      <div class="chart" id="ch-bars"></div></div>
+    <div class="card"><h2>Kumulatívny výsledok (zisk od začiatku roka)</h2>
+      <div class="chart" id="ch-line"></div></div>
+  </div>
+  <div class="grid g2">
+  <div class="card"><h2>Štruktúra výdavkov ${y}</h2><div id="ch-pie"></div></div>
+  <div class="card"><h2>Výdavky podľa kategórií vs. ročný rozpočet</h2>
+    ${cats.length ? `<div class="tablewrap"><table><thead><tr><th>Kategória</th><th class="num">Skutočnosť</th><th class="num">Rozpočet</th><th class="num">Plnenie</th><th style="width:35%"></th></tr></thead><tbody>
+    ${cats.map(x=>{ const b=x.c.budget||0, p=b?x.v/b*100:null; return `<tr><td class="wrap" style="min-width:140px">${esc(x.c.name)}${x.c.deductible===false?' <span class="badge">nedaňový</span>':''}</td><td class="num">${eur(x.v)}</td><td class="num">${b?eur(b):'<span class="muted">–</span>'}</td><td class="num ${p>100?'neg':''}">${p==null?'–':pct(p)}</td><td><div class="bar"><span class="${p>100?'over':''}" style="width:${(x.v/maxCat*100).toFixed(1)}%"></span></div></td></tr>`; }).join('')}
+    </tbody></table></div>` : '<p class="muted">Zatiaľ žiadne výdavky v tomto roku.</p>'}
+  </div></div>`;
+}
+afterRender.dash = () => {
+  const mt = monthlyTotals(year());
+  if(state.period==='q'){
+    const q = arr => [0,1,2,3].map(k=>arr[k*3]+arr[k*3+1]+arr[k*3+2]);
+    barChart($('#ch-bars'), q(mt.inc), q(mt.exp), ['Q1','Q2','Q3','Q4'], ['1. kvartál (jan – mar)','2. kvartál (apr – jún)','3. kvartál (júl – sep)','4. kvartál (okt – dec)']);
+  } else barChart($('#ch-bars'), mt.inc, mt.exp);
+  donutChart($('#ch-pie'), data.categories.filter(c=>c.type==='expense').map(c=>({name:c.name, value:sum(mt.byCat[c.id]||[0])})));
+  let c=0; const cum = mt.inc.map((v,i)=> (c += v - mt.exp[i]));
+  const last = monthsWithData(year());
+  lineChart($('#ch-line'), cum.slice(0, Math.max(1,last)));
+};
+
+function niceMax(v){ if(v<=0) return 100; const p=Math.pow(10,Math.floor(Math.log10(v))); const n=v/p; return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p; }
+function topRounded(x,y,w,h,r){ r=Math.min(r,w/2,h); if(h<=0) return ''; return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`; }
+function axisLabels(max, H, padT, padL, W){
+  let s=''; for(let i=0;i<=4;i++){ const v=max*i/4, yy=padT+H-(H*i/4); s+=`<line x1="${padL}" x2="${W}" y1="${yy}" y2="${yy}" stroke="var(--grid)"/><text x="${padL-6}" y="${yy+4}" text-anchor="end" font-size="11" fill="var(--text-2)">${fmtNum.format(Math.round(v))}</text>`; } return s;
+}
+function attachTip(el, items){
+  const tip=document.createElement('div'); tip.className='tip'; el.appendChild(tip);
+  el.querySelectorAll('[data-i]').forEach(h=>{
+    h.addEventListener('mousemove', e=>{ const i=+h.dataset.i; tip.innerHTML=items(i); tip.style.display='block'; const r=el.getBoundingClientRect(); let x=e.clientX-r.left+12; if(x+tip.offsetWidth>r.width) x=e.clientX-r.left-tip.offsetWidth-12; tip.style.left=x+'px'; tip.style.top=(e.clientY-r.top-10)+'px'; el.querySelectorAll('.hl').forEach(n=>n.style.opacity = n.dataset.g==i ? 1 : 0); });
+    h.addEventListener('mouseleave', ()=>{ tip.style.display='none'; el.querySelectorAll('.hl').forEach(n=>n.style.opacity=0); });
+  });
+}
+function barChart(el, a, b, labels, names){
+  labels = labels || MON_SHORT; names = names || MONTHS; const n = labels.length;
+  const W=640, Hh=240, padL=52, padT=10, padB=24, H=Hh-padT-padB, cw=(W-padL)/n, bw=Math.min(n<=4?56:18,(cw-10)/2);
+  const max=niceMax(Math.max(...a,...b));
+  let s=`<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Príjmy a výdavky">${axisLabels(max,H,padT,padL,W)}`;
+  for(let i=0;i<n;i++){
+    const x0=padL+i*cw+(cw-2*bw-2)/2;
+    s+=`<rect class="hl" data-g="${i}" x="${padL+i*cw+1}" y="${padT}" width="${cw-2}" height="${H}" fill="var(--text)" fill-opacity=".05" style="opacity:0"/>`;
+    const ha=H*a[i]/max, hb=H*b[i]/max;
+    s+=`<path d="${topRounded(x0,padT+H-ha,bw,ha,4)}" fill="var(--inc)"/>`;
+    s+=`<path d="${topRounded(x0+bw+2,padT+H-hb,bw,hb,4)}" fill="var(--exp)"/>`;
+    s+=`<text x="${padL+i*cw+cw/2}" y="${Hh-6}" text-anchor="middle" font-size="11" fill="var(--text-2)">${labels[i]}</text>`;
+    s+=`<rect data-i="${i}" x="${padL+i*cw}" y="0" width="${cw}" height="${Hh}" fill="transparent"/>`;
+  }
+  s+=`<line x1="${padL}" x2="${W}" y1="${padT+H}" y2="${padT+H}" stroke="var(--text-2)" stroke-width="1"/></svg>`;
+  el.innerHTML=s;
+  attachTip(el, i=>`<b>${names[i]}</b><br><i style="display:inline-block;width:8px;height:8px;background:var(--inc);border-radius:2px"></i> Príjmy ${eur(a[i])}<br><i style="display:inline-block;width:8px;height:8px;background:var(--exp);border-radius:2px"></i> Výdavky ${eur(b[i])}<br>Výsledok <b>${eur(a[i]-b[i])}</b>`);
+}
+function arcPath(cx,cy,R,r,a0,a1){
+  const p=(rad,a)=>[cx+rad*Math.sin(a), cy-rad*Math.cos(a)], large=(a1-a0)>Math.PI?1:0;
+  const [x0,y0]=p(R,a0),[x1,y1]=p(R,a1),[x2,y2]=p(r,a1),[x3,y3]=p(r,a0);
+  return `M${x0},${y0}A${R},${R} 0 ${large} 1 ${x1},${y1}L${x2},${y2}A${r},${r} 0 ${large} 0 ${x3},${y3}Z`;
+}
+function donutChart(el, items){
+  items = items.filter(x=>x.value>0).sort((a,b)=>b.value-a.value);
+  if(!items.length){ el.innerHTML='<p class="muted">Zatiaľ žiadne výdavky v tomto roku.</p>'; return; }
+  // max. 7 farebných výsekov + zvyšok ako „Ostatné kategórie“ (sivá)
+  let slices = items.slice(0,7).map((x,i)=>({...x, color:`var(--c${i+1})`}));
+  if(items.length>7){ const rest=items.slice(7); slices.push({name:`Ostatné kategórie (${rest.length})`, value:sum(rest.map(x=>x.value)), color:'var(--c-other)', detail:rest}); }
+  const total = sum(slices.map(x=>x.value)), S=240, cx=S/2, cy=S/2, R=110, r=66;
+  let a=0, svg=`<svg viewBox="0 0 ${S} ${S}" role="img" aria-label="Štruktúra výdavkov" style="max-width:260px;margin:auto">`;
+  slices.forEach((x,i)=>{ const f=x.value/total, a1=a+f*2*Math.PI;
+    const d = f>0.9999 ? arcPath(cx,cy,R,r,0,Math.PI)+arcPath(cx,cy,R,r,Math.PI,2*Math.PI-1e-4) : arcPath(cx,cy,R,r,a,a1);
+    svg+=`<path data-i="${i}" class="slice" d="${d}" fill="${x.color}" stroke="var(--surface)" stroke-width="2"/>`; a=a1; });
+  svg+=`<text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="12" fill="var(--text-2)">Spolu</text><text x="${cx}" y="${cy+16}" text-anchor="middle" font-size="16" font-weight="650" fill="var(--text)">${eur(total)}</text></svg>`;
+  el.innerHTML = `<div class="pie-wrap"><div class="chart">${svg}</div><table class="pie-legend"><tbody>${slices.map((x,i)=>`<tr data-li="${i}"><td><i style="background:${x.color}"></i>${esc(x.name)}</td><td class="num">${eur(x.value)}</td><td class="num muted">${pct(x.value/total*100)}</td></tr>`).join('')}</tbody></table></div>`;
+  const ch = el.querySelector('.chart');
+  const hl = i => { el.querySelectorAll('.slice').forEach(p=>p.style.opacity = i==null || +p.dataset.i===i ? 1 : .35); el.querySelectorAll('[data-li]').forEach(t=>t.style.fontWeight = +t.dataset.li===i ? 650 : ''); };
+  attachTip(ch, i=>{ const x=slices[i]; return `<b>${esc(x.name)}</b><br>${eur(x.value)} · ${pct(x.value/total*100)}`+(x.detail?'<br>'+x.detail.map(d=>`<span class="muted">${esc(d.name)}: ${eur(d.value)}</span>`).join('<br>'):''); });
+  ch.querySelectorAll('.slice').forEach(p=>{ p.addEventListener('mouseenter',()=>hl(+p.dataset.i)); p.addEventListener('mouseleave',()=>hl(null)); });
+  el.querySelectorAll('[data-li]').forEach(t=>{ t.addEventListener('mouseenter',()=>hl(+t.dataset.li)); t.addEventListener('mouseleave',()=>hl(null)); });
+}
+function lineChart(el, v){
+  const W=640, Hh=240, padL=56, padT=10, padB=24, H=Hh-padT-padB, cw=(W-padL)/12;
+  const mx=Math.max(0,...v), mn=Math.min(0,...v); const max=niceMax(mx), min=mn<0?-niceMax(-mn):0; const span=max-min||1;
+  const Y = val => padT + H - (val-min)/span*H;
+  let s=`<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Kumulatívny výsledok">`;
+  for(let i=0;i<=4;i++){ const val=min+span*i/4, yy=Y(val); s+=`<line x1="${padL}" x2="${W}" y1="${yy}" y2="${yy}" stroke="var(--grid)"/><text x="${padL-6}" y="${yy+4}" text-anchor="end" font-size="11" fill="var(--text-2)">${fmtNum.format(Math.round(val))}</text>`; }
+  if(min<0) s+=`<line x1="${padL}" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--text-2)"/>`;
+  const pts=v.map((val,i)=>[padL+i*cw+cw/2, Y(val)]);
+  s+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--inc)" stroke-width="2" stroke-linejoin="round"/>`;
+  pts.forEach((p,i)=>{ s+=`<circle class="hl" data-g="${i}" cx="${p[0]}" cy="${p[1]}" r="5" fill="var(--inc)" stroke="var(--surface)" stroke-width="2" style="opacity:0"/>`; });
+  if(pts.length){ const p=pts.at(-1); s+=`<text x="${Math.min(p[0], W-4)}" y="${p[1]-10}" text-anchor="end" font-size="12" font-weight="600" fill="var(--text)">${eur(v.at(-1))}</text>`; }
+  for(let i=0;i<12;i++){ s+=`<text x="${padL+i*cw+cw/2}" y="${Hh-6}" text-anchor="middle" font-size="11" fill="var(--text-2)">${MON_SHORT[i]}</text>`; if(i<v.length) s+=`<rect data-i="${i}" x="${padL+i*cw}" y="0" width="${cw}" height="${Hh}" fill="transparent"/>`; }
+  s+='</svg>'; el.innerHTML=s;
+  attachTip(el, i=>`<b>${MONTHS[i]}</b><br>Kumulatívny výsledok <b>${eur(v[i])}</b>`);
+}
+
+/* ---------- Príjmy a výdavky ---------- */
+function filteredTx(){
+  const q = normTxt(state.txSearch);
+  return yearTx(year()).filter(t =>
+    (state.txMonth==='all' || monthIdx(t.date)===+state.txMonth) &&
+    (state.txType==='all' || t.type===state.txType) &&
+    (state.txCat==='all' || t.categoryId===state.txCat) &&
+    (!q || normTxt(t.description+' '+(t.note||'')+' '+(t.doc||'')).includes(q))
+  ).sort((a,b)=>b.date.localeCompare(a.date));
+}
+function viewTx(){
+  const list = filteredTx(), vm = vatMode(), vp = vm!=='none';
+  const vh1 = vm==='7a' ? 'DPH samozd.' : 'Základ', vh2 = vm==='7a' ? 'Náklad s DPH' : 'DPH';
+  const inc = list.filter(t=>t.type==='income').reduce((s,t)=>s+netOf(t),0), exp = list.filter(t=>t.type==='expense').reduce((s,t)=>s+netOf(t),0);
+  return `<div class="card">
+  <div class="toolbar">
+    <button class="primary" data-act="add-income">+ Príjem</button>
+    <button class="primary" data-act="add-expense">+ Výdavok</button>
+    <label>Mesiac<select data-f="txMonth"><option value="all">Celý rok</option>${MONTHS.map((m,i)=>`<option value="${i}" ${String(i)===String(state.txMonth)?'selected':''}>${m}</option>`).join('')}</select></label>
+    <label>Typ<select data-f="txType"><option value="all">Všetko</option><option value="income" ${state.txType==='income'?'selected':''}>Príjmy</option><option value="expense" ${state.txType==='expense'?'selected':''}>Výdavky</option></select></label>
+    <label>Kategória<select data-f="txCat"><option value="all">Všetky</option>${data.categories.map(c=>`<option value="${c.id}" ${state.txCat===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <label>Hľadať<input data-f="txSearch" value="${esc(state.txSearch)}" placeholder="popis, doklad…"></label>
+    <span class="spacer"></span>
+    <button data-act="copy-recurring" title="Skopíruje platby označené ako opakované z predchádzajúceho mesiaca">Opakované platby z min. mesiaca</button>
+    <button data-act="csv">Export CSV</button>
+  </div>
+  <div class="tablewrap"><table><thead><tr><th>Dátum</th><th>Typ</th><th>Kategória</th><th>Popis</th><th>Doklad</th>${vp?`<th class="num">${vh1}</th><th class="num">${vh2}</th>`:''}<th class="num">Suma</th><th></th></tr></thead><tbody>
+  ${list.map(t=>`<tr><td>${fmtDate(t.date)}</td><td><span class="badge ${t.type==='income'?'inc':'exp'}">${t.type==='income'?'príjem':'výdavok'}</span></td><td>${esc(catName(t.categoryId))}</td><td class="wrap">${esc(t.description)}${t.recurring?' <span class="badge" title="opakovaná platba">↻</span>':''}${t.note?`<div class="note">${esc(t.note)}</div>`:''}</td><td>${esc(t.doc||'')}</td>${vp ? (vm==='7a' ? `<td class="num">${t.reverseCharge?eur(vatOf(t))+` <span class="muted">(${rcRate(t)}%)</span>`:'<span class="muted">–</span>'}</td><td class="num">${t.type==='expense'?eur(netOf(t)):''}</td>` : `<td class="num">${eur(netOf(t))}</td><td class="num">${eur(vatOf(t))} <span class="muted">(${t.vatRate||0}%)</span></td>`) : ''}<td class="num ${t.type==='income'?'pos':''}">${t.type==='income'?'':'−'}${eur(t.amount)}</td><td><button class="small" data-act="edit-tx" data-id="${t.id}">Upraviť</button></td></tr>`).join('') || `<tr><td colspan="9" class="muted">Žiadne záznamy pre zvolený filter.</td></tr>`}
+  </tbody><tfoot><tr class="sum"><td colspan="${vp?5:5}">Spolu (${list.length} záznamov)${vm==='payer'?' – bez DPH':vm==='7a'?' – vrátane samozdanenej DPH':''}</td>${vp?'<td></td><td></td>':''}<td class="num" colspan="2">Príjmy ${eur(inc)} · Výdavky ${eur(exp)} · Rozdiel <b>${eur(inc-exp)}</b></td></tr></tfoot></table></div></div>`;
+}
+
+function txDialog(t){
+  const isNew = !t;
+  t = t || {id:null, type:'expense', date:todayStr(), categoryId:'', description:'', amount:'', vatRate:23, doc:'', note:'', recurring:false};
+  const vm = vatMode(), vp = vm==='payer';
+  const descs = [...new Set(data.transactions.map(x=>x.description))].slice(-300);
+  const catOpts = type => data.categories.filter(c=>c.type===type).map(c=>`<option value="${c.id}" ${c.id===t.categoryId?'selected':''}>${esc(c.name)}</option>`).join('');
+  openDialog(`<h2 style="margin-top:0">${isNew?'Nový záznam':'Upraviť záznam'}</h2>
+    <div class="form-grid">
+      <label>Typ<select name="type"><option value="expense" ${t.type==='expense'?'selected':''}>Výdavok</option><option value="income" ${t.type==='income'?'selected':''}>Príjem</option></select></label>
+      <label>Dátum<input type="date" name="date" value="${t.date}" required></label>
+      <label style="grid-column:1/-1">Popis<input name="description" list="dl-desc" value="${esc(t.description)}" required autocomplete="off"></label>
+      <label style="grid-column:1/-1">Kategória<select name="categoryId">${catOpts(t.type)}</select></label>
+      <label>Suma ${vp?'s DPH ':''}(€)<input name="amount" inputmode="decimal" value="${t.amount===''?'':String(t.amount).replace('.',',')}" required></label>
+      ${vp?`<label>Sadzba DPH<select name="vatRate">${[23,19,5,0].map(r=>`<option ${+t.vatRate===r?'selected':''} value="${r}">${r} %</option>`).join('')}</select></label>`:''}
+      ${vm==='7a'?`<label class="rc-row" style="grid-column:1/-1;display:flex;gap:6px;align-items:center"><input type="checkbox" name="reverseCharge" ${t.reverseCharge?'checked':''}> Služba alebo tovar od dodávateľa zo zahraničia (samozdanenie DPH)</label>
+      <label class="rc-row">Sadzba DPH na samozdanenie<select name="vatRate">${[23,19,5].map(r=>`<option ${rcRate(t)===r?'selected':''} value="${r}">${r} %</option>`).join('')}</select></label>`:''}
+      <label>Číslo dokladu<input name="doc" value="${esc(t.doc||'')}"></label>
+      <label style="grid-column:1/-1">Poznámka<input name="note" value="${esc(t.note||'')}"></label>
+      <label style="display:flex;gap:6px;align-items:center;grid-column:1/-1"><input type="checkbox" name="recurring" ${t.recurring?'checked':''}> Opakovaná mesačná platba (nájom, mzda, paušál…)</label>
+    </div>
+    <datalist id="dl-desc">${descs.map(d=>`<option value="${esc(d)}">`).join('')}</datalist>
+    <div class="toolbar" style="margin:14px 0 0">${isNew?'':'<button type="button" class="danger" data-dlg="delete">Zmazať</button>'}<span class="spacer"></span><button value="cancel" formnovalidate>Zrušiť</button><button class="primary" value="ok">Uložiť</button></div>`,
+  form => {
+    const f = Object.fromEntries(new FormData(form));
+    const rec = { id: t.id || uid(), type:f.type, date:f.date, categoryId:f.categoryId, description:f.description.trim(), amount:r2(parseNum(f.amount)), vatRate: f.vatRate!==undefined ? +f.vatRate : (t.vatRate||0), reverseCharge: vm==='7a' ? !!f.reverseCharge : !!t.reverseCharge, doc:f.doc.trim(), note:f.note.trim(), recurring: !!f.recurring };
+    if(t.tripMonth) rec.tripMonth = t.tripMonth;
+    if(isNew) data.transactions.push(rec); else Object.assign(data.transactions.find(x=>x.id===t.id), rec);
+    changed(); render();
+  }, () => { if(confirm('Zmazať tento záznam?')){ data.transactions = data.transactions.filter(x=>x.id!==t.id); changed(); render(); return true; } });
+  const form = $('#dlg-form');
+  const rcVis = () => form.querySelectorAll('.rc-row').forEach(el=>el.style.display = form.type.value==='expense' ? '' : 'none');
+  form.type.addEventListener('change', ()=>{ form.categoryId.innerHTML = catOpts(form.type.value); rcVis(); }); rcVis();
+  form.description.addEventListener('change', ()=>{
+    const n = normTxt(form.description.value);
+    const prev = [...data.transactions].reverse().find(x=>normTxt(x.description)===n && x.type===form.type.value);
+    if(prev){ form.categoryId.value = prev.categoryId; if(form.reverseCharge) form.reverseCharge.checked = !!prev.reverseCharge; if(!form.amount.value) form.amount.value = String(prev.amount).replace('.',','); form.recurring.checked = !!prev.recurring; }
+  });
+}
+
+function copyRecurring(){
+  const target = state.txMonth==='all' ? (year()===new Date().getFullYear() ? new Date().getMonth() : 11) : +state.txMonth;
+  const y = year(), py = target===0 ? y-1 : y, pm = target===0 ? 11 : target-1;
+  const prevKey = py+'-'+String(pm+1).padStart(2,'0'), tgtKey = y+'-'+String(target+1).padStart(2,'0');
+  const src = data.transactions.filter(t=>t.recurring && ym(t.date)===prevKey);
+  if(!src.length){ alert('V mesiaci '+MONTHS[pm]+' '+py+' nie sú žiadne platby označené ako opakované (↻). Označte ich v úprave záznamu.'); return; }
+  let n=0;
+  for(const s of src){
+    if(data.transactions.some(t=>ym(t.date)===tgtKey && normTxt(t.description)===normTxt(s.description) && t.amount===s.amount)) continue;
+    const day = Math.min(+s.date.slice(8,10), daysIn(y,target));
+    data.transactions.push({...s, id:uid(), date: tgtKey+'-'+String(day).padStart(2,'0'), doc:''}); n++;
+  }
+  changed(); state.txMonth = String(target); render();
+  toast(n ? `Pridaných ${n} opakovaných platieb do mesiaca ${MONTHS[target]}` : 'Všetky opakované platby už v mesiaci existujú');
+}
+
+function exportCSV(){
+  const rows = [['Dátum','Typ','Kategória','Popis','Doklad','Suma','Základ','DPH','Sadzba DPH','Poznámka']];
+  for(const t of filteredTx().reverse()) rows.push([fmtDate(t.date), t.type==='income'?'príjem':'výdavok', catName(t.categoryId), t.description, t.doc||'', String(t.amount).replace('.',','), String(r2(netOf(t))).replace('.',','), String(r2(vatOf(t))).replace('.',','), t.vatRate||0, t.note||'']);
+  const csv = '﻿' + rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='transakcie-'+year()+'.csv'; a.click();
+}
+
+/* ---------- Mesačný prehľad ---------- */
+function monthTableHTML(forPrint){
+  const y=year(), mt=monthlyTotals(y);
+  const row = (label, arr, cls='', extra='') => `<tr class="${cls}"><td>${label}</td>${arr.map(v=>`<td class="num">${v? num(r2(v)) : '<span class="muted">–</span>'}</td>`).join('')}<td class="num"><b>${num(r2(sum(arr)))}</b></td>${extra}</tr>`;
+  const budgetCells = c => { if(forPrint) return '<td></td><td></td>'; const b=c.budget||0, v=sum(mt.byCat[c.id]||[0]); return `<td class="num">${b?num(b):'–'}</td><td class="num ${b&&v>b?'neg':''}">${b?pct(v/b*100):'–'}</td>`; };
+  let cumInc=0, cumExp=0;
+  const ci = mt.inc.map(v=>cumInc+=v), ce = mt.exp.map(v=>cumExp+=v);
+  const res = mt.inc.map((v,i)=>v-mt.exp[i]); let cr=0; const cres = res.map(v=>cr+=v);
+  const head = `<tr><th>${y}</th>${MON_SHORT.map(m=>`<th class="num">${m}</th>`).join('')}<th class="num">Spolu</th><th class="num">Rozpočet</th><th class="num">Plnenie</th></tr>`;
+  const lastCell = arr => `<td class="num"><b>${num(r2(arr[Math.max(0,monthsWithData(y)-1)]||0))}</b></td>`;
+  return `<table><thead>${head}</thead><tbody>
+    <tr class="sec sec-inc"><td colspan="16"><span></span>Príjmy</td></tr>
+    ${data.categories.filter(c=>c.type==='income').map(c=>row(esc(c.name), mt.byCat[c.id]||Array(12).fill(0), 'ri', budgetCells(c))).join('')}
+    ${row('Príjmy spolu', mt.inc, 'sum ri', '<td></td><td></td>')}
+    <tr class="sec sec-exp"><td colspan="16"><span></span>Výdavky</td></tr>
+    ${data.categories.filter(c=>c.type==='expense').map(c=>row(esc(c.name)+(c.deductible===false?' *':''), mt.byCat[c.id]||Array(12).fill(0), 're', budgetCells(c))).join('')}
+    ${row('Výdavky spolu', mt.exp, 'sum re', `<td class="num">${num(data.categories.filter(c=>c.type==='expense').reduce((s,c)=>s+(c.budget||0),0))}</td><td></td>`)}
+    <tr class="sec sec-res"><td colspan="16"><span></span>Výsledok a kumulatív</td></tr>
+    ${row('Výsledok mesiaca', res, 'sum rr', '<td></td><td></td>')}
+    <tr class="ri"><td>Kumulatívne príjmy</td>${ci.map(v=>`<td class="num">${num(r2(v))}</td>`).join('')}${lastCell(ci)}<td></td><td></td></tr>
+    <tr class="re"><td>Kumulatívne výdavky</td>${ce.map(v=>`<td class="num">${num(r2(v))}</td>`).join('')}${lastCell(ce)}<td></td><td></td></tr>
+    <tr class="sum rr"><td>Kumulatívny výsledok</td>${cres.map(v=>`<td class="num ${v<0?'neg':''}">${num(r2(v))}</td>`).join('')}${lastCell(cres)}<td></td><td></td></tr>
+  </tbody></table>
+  <p class="note">Sumy v € ${vatMode()==='payer'?'bez DPH':vatMode()==='7a'?'(výdavky zo zahraničia vrátane samozdanenej DPH, ktorá je nákladom)':''}. * nedaňový náklad (nezníži základ dane).</p>`;
+}
+function viewMonth(){
+  return `<div class="card"><div class="toolbar"><h2 style="margin:0">Mesačný prehľad a kumulatív ${year()}</h2><span class="spacer"></span><button data-act="print-month">Tlačiť / PDF</button></div>
+  <div class="tablewrap">${monthTableHTML(false)}</div></div>`;
+}
+
+/* ---------- Dane ---------- */
+function viewTax(){
+  const y=year(), T=data.settings.tax, tc=taxCalc(y), vp=vatMode()==='payer';
+  const r12 = rolling12();
+  const line = (l,v,cls='',note='') => `<tr class="${cls}"><td>${l}${note?`<div class="note">${note}</div>`:''}</td><td class="num">${v}</td></tr>`;
+  const vatPart = vatMode()==='7a' ? (()=>{ const mt=tc.mt; const ms=MONTHS.map((m,i)=>[m,mt.vatOut[i]]).filter(x=>x[1]>0); return `<p>Firma je registrovaná podľa § 7a: vlastná činnosť je oslobodená, DPH sa platí len zo služieb (a tovaru) od zahraničných dodávateľov. Táto DPH sa nedá odpočítať, preto je v aplikácii súčasťou nákladu.</p>
+      ${ms.length?`<table><thead><tr><th>Mesiac</th><th class="num">DPH na úhradu</th><th>Termín podania a úhrady</th></tr></thead><tbody>${ms.map(([m,v])=>{ const i=MONTHS.indexOf(m), ny=i===11?y+1:y, nm=i===11?1:i+2; return `<tr><td>${m}</td><td class="num">${eur(v)}</td><td>25. ${nm}. ${ny}</td></tr>`; }).join('')}<tr class="sum"><td>Spolu</td><td class="num">${eur(sum(mt.vatOut))}</td><td></td></tr></tbody></table>`:'<p class="muted">V tomto roku zatiaľ nie sú výdavky so samozdanením DPH. Pri zadávaní výdavku zaškrtnite „dodávateľ zo zahraničia“.</p>'}
+      <p class="note">Daňové priznanie k DPH sa podáva len za mesiace, v ktorých ste takú službu prijali, do 25. dňa nasledujúceho mesiaca. Odhad ráta DPH zo zaplatenej sumy a zvolenej sadzby.</p>`; })()
+    : vp ? (()=>{ const mt=tc.mt; return `<table><thead><tr><th>Mesiac</th><th class="num">DPH na výstupe</th><th class="num">DPH na vstupe</th><th class="num">Na úhradu / nárok</th></tr></thead><tbody>${MONTHS.map((m,i)=>`<tr><td>${m}</td><td class="num">${eur(mt.vatOut[i])}</td><td class="num">${eur(mt.vatIn[i])}</td><td class="num ${mt.vatOut[i]-mt.vatIn[i]<0?'pos':''}">${eur(mt.vatOut[i]-mt.vatIn[i])}</td></tr>`).join('')}<tr class="sum"><td>Spolu</td><td class="num">${eur(sum(mt.vatOut))}</td><td class="num">${eur(sum(mt.vatIn))}</td><td class="num">${eur(sum(mt.vatOut)-sum(mt.vatIn))}</td></tr></tbody></table><p class="note">Daňové priznanie a úhrada DPH do 25. dňa nasledujúceho mesiaca (štvrťročne pri štvrťročnom období). Odhad počíta DPH zo súm zadaných „s DPH“ a zvolenej sadzby.</p>`; })()
+    : (()=>{ const p=r12.total/T.vatThreshold*100; return `<p>Obrat za posledných 12 mesiacov (${r12.from} až ${r12.to}): <b>${eur(r12.total)}</b></p>
+      <div class="bar" style="height:12px"><span class="${p>=100?'over':''}" style="width:${Math.min(100,p).toFixed(1)}%"></span></div>
+      <p class="note">${pct(p)} z limitu ${eur(T.vatThreshold)}. Pri prekročení ${eur(T.vatThreshold)} treba podať žiadosť o registráciu; pri prekročení ${eur(T.vatHardThreshold)} sa firma stáva platiteľom už dňom prekročenia.
+      Pozor: do obratu sa nezapočítavajú plnenia oslobodené od DPH (napr. sprostredkovanie poistenia a úverov podľa § 37 a § 39 zákona o DPH) – ak sú vaše provízie oslobodené, tento limit sa vás nemusí týkať.</p>`; })();
+  return `<div class="grid g2">
+  <div class="card ck ck-tax"><h2>Odhad dane z príjmov právnických osôb ${y}</h2>
+    <div class="toolbar">
+      <label>Projekcia do konca roka<select data-tax="projection">
+        <option value="none" ${T.projection==='none'?'selected':''}>Len skutočnosť</option>
+        <option value="avg" ${T.projection==='avg'?'selected':''}>Skutočnosť + priemer zvyšných mesiacov</option>
+        <option value="manual" ${T.projection==='manual'?'selected':''}>Skutočnosť + vlastný odhad</option></select></label>
+      ${T.projection==='manual'?`<label>Ďalšie príjmy (€)<input data-tax="manualIncome" inputmode="decimal" value="${T.manualIncome}"></label><label>Ďalšie daňové výdavky (€)<input data-tax="manualExpense" inputmode="decimal" value="${T.manualExpense}"></label>`:''}
+    </div>
+    <table class="calc"><tbody>
+      <tr class="sec sec-inc"><td colspan="2"><span></span>1. Výnosy</td></tr>
+      ${line('Príjmy (výnosy) – skutočnosť', eur(tc.realInc), 'ri', `${tc.mwd} mesiacov s dátami`)}
+      ${tc.mode!=='none'?line('+ projekcia príjmov', eur(tc.projInc), 'ri', tc.mode==='avg'?`priemer × ${tc.remaining} zostávajúcich mesiacov`:'vlastný odhad'):''}
+      ${line('Výnosy spolu', eur(tc.revenue), 'sum ri')}
+      <tr class="sec sec-exp"><td colspan="2"><span></span>2. Náklady</td></tr>
+      ${line('Daňové výdavky – skutočnosť', eur(tc.realDed), 're')}
+      ${tc.mode!=='none'?line('+ projekcia výdavkov', eur(tc.projExp), 're'):''}
+      ${line('Nedaňové výdavky (pripočítateľné položky)', eur(tc.nonDed), 're', 'napr. reprezentácia – znižujú zisk, ale nie základ dane')}
+      <tr class="sec sec-res"><td colspan="2"><span></span>3. Výsledok a základ dane</td></tr>
+      ${line('Výsledok hospodárenia', eur(tc.vh), 'rr')}
+      ${line('Základ dane', eur(tc.base), 'sum rr', 'výnosy − daňové výdavky (bez odpočtu daňovej straty a ďalších úprav)')}
+      <tr class="sec sec-tax"><td colspan="2"><span></span>4. Daň z príjmov PO</td></tr>
+      ${line('Sadzba dane', tc.rate+' %', 'rt', `10 % pri výnosoch do ${eur(T.bands[0].upTo)}, inak ${T.bands[1].rate} % (nad ${eur(T.bands[1].upTo)} ${T.bands[2].rate} %)`)}
+      ${line('Vypočítaná daň', eur(tc.taxComputed), 'rt')}
+      ${T.licenceEnabled?line('Minimálna daň (daňová licencia)', eur(tc.licence), 'rt', 'platí sa, ak je vypočítaná daň nižšia alebo pri strate'):''}
+      ${line('Daň z príjmov na úhradu', '<b>'+eur(tc.tax)+'</b>', 'sum rt', `termín podania a úhrady: 31. 3. ${y+1} (predĺženie o 3 alebo 6 mesiacov oznámením)`)}
+      <tr class="sec sec-vat"><td colspan="2"><span></span>5. Dividendy</td></tr>
+      ${line('Zisk po zdanení', eur(tc.profitAfterTax), 'rv')}
+      ${line(`Dividenda brutto (${T.dividendShare} % zisku)`, eur(tc.divGross), 'rv')}
+      ${line(`Daň z dividend (${T.dividendRate} %)`, eur(tc.divTax), 'rv', 'zráža s.r.o. pri výplate, odvod do 15. dňa nasledujúceho mesiaca')}
+      ${line('Čistá dividenda na účet', eur(tc.divNet), 'sum rv')}
+      ${line('Celkové daňové zaťaženie (DPPO + dividendy)', eur(tc.total), 'grand', tc.vh>0?`efektívne ${pct(tc.total/tc.vh*100)} z výsledku hospodárenia`:'')}
+    </tbody></table>
+  </div>
+  <div>
+    <div class="card ck ck-info"><h2>Užitočné odvodené čísla</h2>
+      <table class="calc"><tbody>
+        ${line('Úspora na daniach pri ďalšom daňovom výdavku 100 €', eur(tc.marginal*100), '', `${pct(tc.marginal*100)} = DPPO ${tc.rate} % + menšia daň z dividend`)}
+        ${line('Rezerva do hranice 10 % sadzby', tc.revenue<=T.bands[0].upTo?eur(T.bands[0].upTo-tc.revenue):'<span class="neg">prekročené</span>', '', 'sadzbu určujú celkové výnosy za rok')}
+        ${line('Preddavky na daň v ďalšom roku', tc.advances + (tc.advanceAmt?` · ${eur(tc.advanceAmt)}`:''), '', `štvrťročne ak daň > ${eur(T.advanceQuarterly)}, mesačne ak > ${eur(T.advanceMonthly)}`)}
+        ${line('Odporúčaná mesačná rezerva na dane', eur(tc.total/12), '', 'odkladať si ju na samostatný účet')}
+      </tbody></table>
+    </div>
+    <div class="card ck ck-vat"><h2>DPH</h2>${vatPart}</div>
+    <p class="note">Ide o orientačný odhad podľa zadaných sadzieb (Nastavenia → Daňové parametre). Nezohľadňuje odpisy majetku, opravné položky, daňovú stratu z minulých rokov ani ďalšie úpravy základu dane. Finálne čísla overte s účtovníkom.</p>
+  </div></div>`;
+}
+
+/* ---------- Kniha jázd ---------- */
+function viewTrips(){
+  const y=year();
+  if(!state.tripMonth || !state.tripMonth.startsWith(String(y))){
+    const ms = data.trips.filter(t=>t.date.startsWith(String(y))).map(t=>ym(t.date)).sort();
+    state.tripMonth = ms.at(-1) || (y===new Date().getFullYear() ? todayStr().slice(0,7) : y+'-01');
+  }
+  const m = state.tripMonth, list = tripsOf(m), tt = tripTotals(list), V = data.settings.vehicle;
+  const mi = +m.slice(5,7)-1;
+  const last = list.at(-1) || [...data.trips].filter(t=>t.date < m+'-01').sort((a,b)=>a.date.localeCompare(b.date)||a.kmEnd-b.kmEnd).at(-1);
+  const startKm = list[0]?.kmStart ?? last?.kmEnd ?? '';
+  const purposes = [...new Set(data.trips.map(t=>t.purpose).filter(Boolean))];
+  const routes = [...new Set(data.trips.map(t=>t.route).filter(Boolean))];
+  const linked = findTripExpense(m);
+  const yearTrips = data.trips.filter(t=>t.date.startsWith(String(y)));
+  const yt = tripTotals(yearTrips);
+  let gap='';
+  for(let i=1;i<list.length;i++) if(list[i].kmStart!==list[i-1].kmEnd){ gap=`<div class="banner">Pozor: nesedí nadväznosť km medzi jazdou ${fmtDate(list[i-1].date)} (koniec ${list[i-1].kmEnd}) a ${fmtDate(list[i].date)} (začiatok ${list[i].kmStart}).</div>`; break; }
+  return `<div class="card">
+    <div class="toolbar">
+      <label>Mesiac<select data-f="tripMonth">${MONTHS.map((n,i)=>{ const k=y+'-'+String(i+1).padStart(2,'0'); return `<option value="${k}" ${k===m?'selected':''}>${n} ${y}</option>`; }).join('')}</select></label>
+      <div class="note">Vozidlo <b>${esc(V.ecv)}</b> · ${esc(V.type)} · spotreba ${num(V.consumption)} l/100 km · základná náhrada ${num3(rateFor(m+'-01'))} €/km (rok ${m.slice(0,4)}) · stav km na začiatku mesiaca <b>${startKm===''?'–':num(startKm)}</b></div>
+      <label>Cena PHM ${MONTHS[mi].toLowerCase()} (€/l)<input data-fuel-month="${m}" inputmode="decimal" style="width:110px" value="${data.settings.vehicle.fuelByMonth?.[m]!=null?String(data.settings.vehicle.fuelByMonth[m]).replace('.',','):''}" placeholder="${num3(fuelFor(m+'-01'))}"></label>
+      <span class="spacer"></span>
+      <button data-act="print-trips">Tlačiť / PDF</button>
+      <button class="primary" data-act="post-trips" ${tt.total?'':'disabled'}>${linked?'Aktualizovať výdavok':'Zaúčtovať ako výdavok'} (${eur(tt.total)})</button>
+    </div>
+    ${gap}
+    <div class="tablewrap"><table><thead><tr><th>Dátum</th><th>Trasa</th><th>Účel cesty</th><th>Druh</th><th class="num">Zač. km</th><th class="num">Konc. km</th><th class="num">Km</th><th class="num">€/l</th><th class="num">Náhrada PHM</th><th class="num">Náhrada za km</th><th class="num">Spolu</th><th></th></tr></thead><tbody>
+    ${list.map(t=>`<tr class="${t.business?'trip-b':'trip-p'}"><td>${fmtDate(t.date)}${t.dateTo&&t.dateTo!==t.date?' – '+fmtDate(t.dateTo):''}</td><td class="wrap">${esc(t.route)}</td><td class="wrap">${esc(t.purpose)}</td><td>${t.business?'<span class="pill pill-b">služobná</span>':'<span class="pill pill-p">súkromná</span>'}</td><td class="num">${num(t.kmStart)}</td><td class="num">${num(t.kmEnd)}</td><td class="num">${num(tripKm(t))}</td><td class="num">${t.business?num3(t.fuelPrice):''}</td><td class="num">${t.business?eur(tripFuel(t)):''}</td><td class="num">${t.business?eur(tripKmComp(t)):''}</td><td class="num">${t.business?eur(tripFuel(t)+tripKmComp(t)):''}</td><td><button class="small" data-act="edit-trip" data-id="${t.id}">Upraviť</button></td></tr>`).join('') || '<tr><td colspan="12" class="muted">V tomto mesiaci zatiaľ nie sú jazdy.</td></tr>'}
+    </tbody><tfoot>
+      <tr class="trip-total"><td colspan="6">Spolu ${MONTHS[mi]}: <span class="pill pill-b">služobné ${num(tt.kmB)} km</span> <span class="pill pill-p">súkromné ${num(tt.kmP)} km</span></td><td class="num">${num(tt.kmB+tt.kmP)}</td><td></td><td class="num">${eur(tt.fuel)}</td><td class="num">${eur(tt.kmc)}</td><td class="num">${eur(tt.total)}</td><td></td></tr>
+    </tfoot></table></div>
+    <h3>Pridať jazdu</h3>
+    <form id="trip-add" class="form-grid" autocomplete="off">
+      <label>Dátum<input type="date" name="date" value="${nextTripDate(m, list)}" required></label>
+      <label>Trasa<input name="route" list="dl-route" value="${esc(list.at(-1)?.route||'Bratislava')}" required></label>
+      <label>Účel<input name="purpose" list="dl-purpose" placeholder="služobne - klient…" required></label>
+      <label>Druh<select name="business"><option value="1">služobná</option><option value="0">súkromná</option></select></label>
+      <label>Začiatočný km<input name="kmStart" inputmode="numeric" value="${list.at(-1)?.kmEnd ?? startKm}" required></label>
+      <label>Konečný km<input name="kmEnd" inputmode="numeric" required></label>
+      <label>alebo počet km<input name="km" inputmode="numeric" placeholder="napr. 35"></label>
+      <label>Cena PHM €/l<input name="fuelPrice" inputmode="decimal" value="${String(fuelFor(nextTripDate(m, list))).replace('.',',')}"></label>
+      <label>&nbsp;<button class="primary" style="width:100%">Pridať jazdu</button></label>
+    </form>
+    <datalist id="dl-purpose">${purposes.map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
+    <datalist id="dl-route">${routes.map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
+    <p class="note">${linked?`Prepojené s výdavkom „${esc(linked.description)}“ z ${fmtDate(linked.date)} (${eur(linked.amount)}).`:'Náhrady za mesiac sa zaúčtujú ako výdavok v kategórii Cestovné náhrady s dátumom 1. dňa nasledujúceho mesiaca.'}
+    Rok ${y}: ${num(yt.kmB)} služobných km, náhrady spolu ${eur(yt.total)}.</p>
+  </div>`;
+}
+function nextTripDate(m, list){ const t = todayStr(); if(t.startsWith(m)) return t; return list.at(-1)?.date || m+'-01'; }
+afterRender.trips = () => {
+  const f = $('#trip-add'); if(!f) return;
+  const sync = () => { const s=parseNum(f.kmStart.value), k=parseNum(f.km.value); if(k) f.kmEnd.value = s + k; };
+  f.km.addEventListener('input', sync); f.kmStart.addEventListener('input', sync);
+  f.date.addEventListener('change', ()=>{ if(f.date.value) f.fuelPrice.value = String(fuelFor(f.date.value)).replace('.',','); });
+  f.purpose.addEventListener('change', ()=>{ f.business.value = normTxt(f.purpose.value).startsWith('sukrom') ? '0' : '1'; });
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    const V = data.settings.vehicle;
+    const t = { id:uid(), date:f.date.value, dateTo:f.date.value, route:f.route.value.trim(), purpose:f.purpose.value.trim(), business:f.business.value==='1', kmStart:parseNum(f.kmStart.value), kmEnd:parseNum(f.kmEnd.value), fuelPrice:parseNum(f.fuelPrice.value), rate:rateFor(f.date.value), consumption:V.consumption };
+    if(t.kmEnd <= t.kmStart){ alert('Konečný stav km musí byť väčší ako začiatočný.'); return; }
+    data.trips.push(t); state.tripMonth = ym(t.date); changed(); render();
+    setTimeout(()=>$('#trip-add [name=purpose]')?.focus(), 0);
+  });
+};
+function tripDialog(t){
+  openDialog(`<h2 style="margin-top:0">Upraviť jazdu</h2><div class="form-grid">
+    <label>Dátum odchodu<input type="date" name="date" value="${t.date}" required></label>
+    <label>Dátum príchodu<input type="date" name="dateTo" value="${t.dateTo||t.date}"></label>
+    <label style="grid-column:1/-1">Trasa<input name="route" value="${esc(t.route)}"></label>
+    <label style="grid-column:1/-1">Účel<input name="purpose" value="${esc(t.purpose)}"></label>
+    <label>Druh<select name="business"><option value="1" ${t.business?'selected':''}>služobná</option><option value="0" ${t.business?'':'selected'}>súkromná</option></select></label>
+    <label>Začiatočný km<input name="kmStart" value="${t.kmStart}"></label>
+    <label>Konečný km<input name="kmEnd" value="${t.kmEnd}"></label>
+    <label>Cena PHM €/l<input name="fuelPrice" value="${String(t.fuelPrice).replace('.',',')}"></label>
+    <label>Sadzba €/km<input name="rate" value="${String(t.rate).replace('.',',')}"></label>
+    <label>Spotreba l/100 km<input name="consumption" value="${String(t.consumption).replace('.',',')}"></label>
+  </div><div class="toolbar" style="margin:14px 0 0"><button type="button" class="danger" data-dlg="delete">Zmazať</button><span class="spacer"></span><button value="cancel" formnovalidate>Zrušiť</button><button class="primary" value="ok">Uložiť</button></div>`,
+  form => { const f=Object.fromEntries(new FormData(form)); Object.assign(t,{date:f.date,dateTo:f.dateTo||f.date,route:f.route.trim(),purpose:f.purpose.trim(),business:f.business==='1',kmStart:parseNum(f.kmStart),kmEnd:parseNum(f.kmEnd),fuelPrice:parseNum(f.fuelPrice),rate:parseNum(f.rate),consumption:parseNum(f.consumption)}); changed(); render(); },
+  () => { if(confirm('Zmazať jazdu?')){ data.trips=data.trips.filter(x=>x.id!==t.id); changed(); render(); return true; } });
+}
+function findTripExpense(m){
+  const direct = data.transactions.find(t=>t.tripMonth===m);
+  if(direct) return direct;
+  const mm = +m.slice(5,7), yy = m.slice(2,4);
+  const re = new RegExp('nahrad\\w*\\s+0?'+mm+'\\s*/\\s*(20)?'+yy+'\\b');
+  return data.transactions.find(t=>t.type==='expense' && t.categoryId==='cestovne' && re.test(normTxt(t.description)));
+}
+function postTrips(){
+  const m = state.tripMonth, tt = tripTotals(tripsOf(m));
+  const ex = findTripExpense(m);
+  const y=+m.slice(0,4), mo=+m.slice(5,7);
+  const next = mo===12 ? (y+1)+'-01-01' : y+'-'+String(mo+1).padStart(2,'0')+'-01';
+  const desc = `Cestovné náhrady ${mo}/${String(y).slice(2)}`;
+  if(ex){
+    if(!confirm(`Aktualizovať výdavok „${ex.description}“ z ${eur(ex.amount)} na ${eur(tt.total)}?`)) return;
+    ex.amount = tt.total; ex.tripMonth = m;
+  } else {
+    data.transactions.push({id:uid(), type:'expense', date:next, categoryId: catById('cestovne')?'cestovne':data.categories.find(c=>c.type==='expense').id, description:desc, amount:tt.total, vatRate:0, doc:'', note:`Kniha jázd ${MONTHS[mo-1]} ${y}: ${tt.kmB} služobných km`, recurring:false, tripMonth:m});
+  }
+  changed(); render(); toast('Výdavok uložený ('+eur(tt.total)+')');
+}
+function printTrips(){
+  const m=state.tripMonth, list=tripsOf(m), tt=tripTotals(list), V=data.settings.vehicle, S=data.settings;
+  const y=+m.slice(0,4), mo=+m.slice(5,7), last=daysIn(y,mo-1);
+  $('#print-root').innerHTML = `<h1>Kniha jázd od 1.${mo}.${y} do ${last}.${mo}.${y}</h1>
+  <div class="ph"><div><b>${esc(S.companyName)}</b>, IČO: ${esc(S.ico)}</div><div>Rok: ${y} · Dňa: ${last}.${mo}.${y}</div>
+  <div>Vozidlo EČV: <b>${esc(V.ecv)}</b> · Typ: ${esc(V.type)} · Druh: ${esc(V.kind)}</div><div>PHM: ${esc(V.fuel)} · Normovaná spotreba: ${num(V.consumption)} l/100 km · Stav km k začiatku mesiaca: ${list[0]?num(list[0].kmStart):'–'}</div>${V.driver?`<div>Vodič: ${esc(V.driver)}</div>`:''}</div>
+  <table><thead><tr><th>Dátum odchodu</th><th>Dátum príchodu</th><th>Trasa</th><th>Účel cesty</th><th>Začiatočný stav km</th><th>Koncový stav km</th><th>Rozdiel km</th><th>€/l</th><th>Sadzba €/km</th><th>Náhrada za PHM</th><th>Náhrada za km</th></tr></thead><tbody>
+  ${list.map(t=>`<tr><td>${fmtDate(t.date)}</td><td>${fmtDate(t.dateTo||t.date)}</td><td>${esc(t.route)}</td><td>${esc(t.purpose)}</td><td style="text-align:right">${t.kmStart}</td><td style="text-align:right">${t.kmEnd}</td><td style="text-align:right">${tripKm(t)}</td><td style="text-align:right">${t.business?num3(t.fuelPrice):'0'}</td><td style="text-align:right">${t.business?num3(t.rate):'0'}</td><td style="text-align:right">${num(r2(tripFuel(t)))}</td><td style="text-align:right">${num(r2(tripKmComp(t)))}</td></tr>`).join('')}
+  <tr><td colspan="6"><b>km za mesiac</b> (služobné ${tt.kmB}, súkromné ${tt.kmP})</td><td style="text-align:right"><b>${tt.kmB+tt.kmP}</b></td><td></td><td></td><td style="text-align:right"><b>${num(tt.fuel)}</b></td><td style="text-align:right"><b>${num(tt.kmc)}</b></td></tr>
+  <tr><td colspan="9"><b>Náhrada celkom</b></td><td colspan="2" style="text-align:right"><b>${eur(tt.total)}</b></td></tr></tbody></table>
+  <div class="sign"><span>Vyhotovil: ____________________</span><span>Schválil: ____________________</span></div>`;
+  window.print();
+}
+function printMonth(){
+  $('#print-root').innerHTML = `<h1>${esc(data.settings.companyName)} – príjmy a výdavky ${year()}</h1><p>IČO: ${esc(data.settings.ico)} · vytlačené ${fmtDate(todayStr())}</p>${monthTableHTML(true)}`;
+  window.print();
+}
+
+/* ---------- S.r.o. vs živnosť ---------- */
+const CMP_AUTO = ['revenue','costs','odvody','accountant','spMin','zpMin','spReg','zpReg'];
+const isOdvod = t => t.type==='expense' && (t.categoryId==='odvody' || /socialn|zdravotn|odvod/.test(normTxt(t.description)));
+const isUctovnik = t => t.type==='expense' && (t.categoryId==='uctovnictvo' || /uctovn|danov\w* sluzb|danov\w* poraden/.test(normTxt(t.description)));
+function compareAuto(){
+  const y=year(), list=yearTx(y).filter(t=>t.type==='expense'), mt=monthlyTotals(y);
+  return { revenue:sum(mt.inc), costs:sum(mt.expDed), odvody:list.filter(isOdvod).reduce((s,t)=>s+netOf(t),0), accountant:list.filter(isUctovnik).reduce((s,t)=>s+netOf(t),0), mwd:monthsWithData(y) };
+}
+function compareCalc(){
+  const C=data.settings.compare, T=data.settings.tax, A=compareAuto();
+  const v = k => C[k]==null ? A[k] : C[k];
+  const R=v('revenue'), costs=v('costs'), odvS=v('odvody'), acc=v('accountant');
+  const zm=C.zm, nczdFull=21*zm, nczdLimit=92.8*zm, foBand=176.8*zm;
+  const nczdOf = zd => zd<=nczdLimit ? nczdFull : Math.max(0, 44.2*zm - zd/4);
+  // s.r.o.
+  const base=Math.max(0,R-costs), rate=bandRate(R), taxComp=base*rate/100, lic=T.licenceEnabled?licenceFor(R):0, tax=Math.max(taxComp,lic);
+  const divGross=Math.max(0,R-costs-tax)*(T.dividendShare/100), divTax=divGross*T.dividendRate/100;
+  const sTotal=tax+divTax+odvS+acc;
+  const sro={base,rate,taxComp,lic,tax,divGross,divTax,odv:odvS,acc,total:sTotal,pct:R?sTotal/R*100:0};
+  // živnosť – vždy paušálne výdavky
+  const flat=Math.min(R*C.flatRate/100, C.flatMax);
+  const autoReg = (() => { let odv=0, sp=0, zp=0; for(let i=0;i<8;i++){ const zd=Math.max(0,R-flat-odv), vzm=zd/C.coef/12;
+      sp=Math.min(Math.max(vzm,C.minBase),C.maxBaseSp)*C.spRate/100; zp=Math.max(vzm,C.minBase)*C.zpRate/100; odv=12*(sp+zp); } return {sp:r2(sp), zp:r2(zp)}; })();
+  Object.assign(A,{spMin:r2(C.minBase*C.spRate/100), zpMin:r2(C.minBase*C.zpRate/100), spReg:autoReg.sp, zpReg:autoReg.zp});
+  const variant = (sp,zp) => {
+    const odv=(sp+zp)*12, zd0=Math.max(0,R-flat-odv), nczd=Math.min(zd0,nczdOf(zd0)), zd=Math.max(0,zd0-nczd);
+    const low=R<=C.lowRateLimit;
+    const tax= low ? zd*C.szcoLowRate/100 : (zd<=foBand ? zd*C.fo1/100 : foBand*C.fo1/100+(zd-foBand)*C.fo2/100);
+    const accZ=C.accountantSzco||0, total=odv+tax+accZ;
+    return {sp,zp,odv,zd0,nczd,zd,low,tax,divTax:0,acc:accZ,total,pct:R?total/R*100:0};
+  };
+  return {A,C,R,costs,flat,sro,zMin:variant(v('spMin'),v('zpMin')),zReg:variant(v('spReg'),v('zpReg')),nczdLimit};
+}
+function viewCompare(){
+  const K=compareCalc(), C=K.C, s=K.sro, T=data.settings.tax, y=year();
+  const auto = (k,label,cls='') => `<label class="${cls}">${label}<input data-cmp="${k}" inputmode="decimal" value="${C[k]==null?'':String(r2(C[k])).replace('.',',')}" placeholder="${num(r2(K.A[k]))} (auto)"></label>`;
+  const inp = (k,label) => `<label>${label}<input data-cmp="${k}" inputmode="decimal" value="${String(C[k]).replace('.',',')}"></label>`;
+  const line = (l,v,cls='',note='') => `<tr class="${cls}"><td>${l}${note?`<div class="note">${note}</div>`:''}</td><td class="num">${v}</td></tr>`;
+  const zCard = (z, title, kSp, kZp, note, col) => `<div class="card col-card ${col}"><h2>${title}</h2>
+    <div class="form-grid">${auto(kSp,'Sociálne poistenie (€/mes.)')}${auto(kZp,'Zdravotné poistenie (€/mes.)')}</div>
+    <p class="note">${note}</p>
+    <table class="calc"><tbody>
+      ${line('Príjmy', eur(K.R),'r-inc')}
+      ${line(`− paušálne výdavky ${C.flatRate} % (max. ${eur(C.flatMax)})`, eur(K.flat),'r-exp')}
+      ${line('− zaplatené odvody', eur(z.odv),'r-exp', `SP ${eur(z.sp*12)} + ZP ${eur(z.zp*12)}`)}
+      ${line('− nezdaniteľná časť na daňovníka', eur(z.nczd),'r-exp', z.zd0>K.nczdLimit?`znížená, základ je nad ${eur(K.nczdLimit)}`:'')}
+      ${line('Základ dane', eur(z.zd),'sum')}
+      ${line(`Daň z príjmov FO (${z.low?C.szcoLowRate+' %':C.fo1+' / '+C.fo2+' %'})`, eur(z.tax))}
+      ${line('Odvody', eur(z.odv))}
+      ${z.acc?line('Účtovník', eur(z.acc)):''}
+      ${line('Daň + odvody spolu', '<b>'+eur(z.total)+'</b>','sum', pct(z.pct)+' z príjmov')}
+    </tbody></table></div>`;
+  const all=[['S.r.o.',s,'col-sro'],['Živnosť – minimálne odvody',K.zMin,'col-zmin'],['Živnosť – riadne odvody',K.zReg,'col-zreg']];
+  const best=all.reduce((m,x)=>x[1].total<m[1].total?x:m);
+  const row=(l,f,cls='')=>`<tr class="${cls}"><td>${l}</td>${all.map(x=>`<td class="num ${x[2]}-bg">${eur(f(x[1]))}</td>`).join('')}</tr>`;
+  return `<div class="card"><div class="toolbar" style="margin-bottom:6px"><h2 style="margin:0">Vstupy – kumulatív ${y}${K.A.mwd?` (január – ${MONTHS[K.A.mwd-1].toLowerCase()})`:''}</h2><span class="spacer"></span><button data-act="cmp-reset">Obnoviť automatické hodnoty</button></div>
+    <div class="cmp-in">
+      ${auto('revenue','Príjmy (€)','in-inc')}
+      ${auto('costs','Daňové náklady spolu (€)','in-exp')}
+      ${auto('odvody','z toho odvody za zamestnanca – SP a ZP (€)','in-sub')}
+      ${auto('accountant','z toho účtovník (€)','in-sub')}
+    </div>
+    <p class="note">Hodnoty sa dopĺňajú zo zadaných údajov vybraného roka (sivé číslo). Ak číslo prepíšete, použije sa vaše; vymazaním poľa sa vráti automatika. Odvody = sociálne a zdravotné poistenie, ktoré firma zaplatila za vás ako zamestnanca (bez mzdy).</p></div>
+
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+  <div class="card col-card col-sro"><h2>S.r.o.</h2>
+    <table class="calc"><tbody>
+      ${line('Príjmy', eur(K.R),'r-inc')}
+      ${line('− daňové náklady', eur(K.costs),'r-exp')}
+      ${line('Základ dane', eur(s.base),'sum')}
+      ${line(`Daň z príjmov PO (${s.rate} %)`, eur(s.tax),'', s.lic>s.taxComp?'platí sa minimálna daň (licencia)':'')}
+      ${line(`Daň z dividend (${T.dividendRate} %)`, eur(s.divTax),'', `z dividendy ${eur(s.divGross)}`)}
+      ${line('Náklady práce (odvody)', eur(s.odv))}
+      ${line('Účtovník', eur(s.acc))}
+      ${line('Dane + odvody + účtovník spolu', '<b>'+eur(s.total)+'</b>','sum', pct(s.pct)+' z príjmov')}
+    </tbody></table></div>
+  ${zCard(K.zMin,'Živnosť – minimálne odvody','spMin','zpMin',`Predvolené minimálne odvody z vymeriavacieho základu ${eur(C.minBase)} (SP ${C.spRate} %, ZP ${C.zpRate} %). Môžete ich prepísať.`,'col-zmin')}
+  ${zCard(K.zReg,'Živnosť – riadne odvody','spReg','zpReg',`Vypočítané z príjmov: (príjmy − paušál − odvody) ÷ ${num3(C.coef)} ÷ 12. Môžete ich prepísať.`,'col-zreg')}
+  </div>
+
+  <div class="card"><h2>Porovnanie</h2>
+    <div class="tablewrap"><table class="cmp-table"><thead><tr><th></th>${all.map(x=>`<th class="num ${x[2]}-head">${x[0]}</th>`).join('')}</tr></thead><tbody>
+      ${row('Daň z príjmov (PO, resp. FO)', x=>x.tax)}
+      ${row('Daň z dividend', x=>x.divTax)}
+      ${row('Odvody', x=>x.odv)}
+      ${row('Účtovník', x=>x.acc)}
+      ${row('Spolu', x=>x.total,'sum')}
+      <tr class="sum"><td>Podiel z príjmov</td>${all.map(x=>`<td class="num ${x[2]}-bg ${x===best?'win':''}">${pct(x[1].pct)}</td>`).join('')}</tr>
+    </tbody></table></div>
+    <p>Najnižšie zaťaženie má <b>${best[0]}</b>: ${all.filter(x=>x!==best).map(x=>`o ${eur(x[1].total-best[1].total)} menej než ${x[0]}`).join(' a ')}.</p>
+    <p class="note">Orientačný model. S.r.o.: celý zisk po dani z príjmov PO sa vyplatí ako dividenda. Živnosť: vždy paušálne výdavky ${C.flatRate} %, sadzba 15 % pri príjmoch do ${eur(C.lowRateLimit)}, nezdaniteľná časť zo životného minima ${eur(C.zm)}.</p>
+    <details><summary class="note" style="cursor:pointer">Pokročilé parametre</summary><div class="form-grid" style="margin-top:8px">
+      ${inp('accountantSzco','Účtovník pri živnosti (€ ročne)')}${inp('minBase','Min. vymeriavací základ (€/mes.)')}${inp('maxBaseSp','Max. vymeriavací základ SP (€/mes.)')}${inp('spRate','Sadzba SP %')}${inp('zpRate','Sadzba ZP %')}${inp('coef','Koeficient pre odvody')}
+      ${inp('zm','Životné minimum (€)')}${inp('flatRate','Paušálne výdavky %')}${inp('flatMax','Paušálne výdavky max. (€)')}${inp('szcoLowRate','Znížená sadzba dane %')}${inp('lowRateLimit','Limit príjmov pre 15 % (€)')}${inp('fo1','Sadzba dane FO %')}${inp('fo2','Vyššia sadzba dane FO %')}
+    </div></details>
+  </div>`;
+}
+
+/* ---------- Nastavenia ---------- */
+function viewSettings(){
+  const S=data.settings, T=S.tax, V=S.vehicle;
+  const inp = (path,label,val,type='text') => `<label>${label}<input data-set="${path}" ${type==='num'?'inputmode="decimal"':''} value="${esc(val ?? '')}"></label>`;
+  const used = new Set(data.transactions.map(t=>t.categoryId));
+  return `<div class="grid g2">
+  <div class="card"><h2>Vzhľad</h2><div class="form-grid">
+    <label>Téma aplikácie<select id="theme-sel"><option value="auto" ${getTheme()==='auto'?'selected':''}>Podľa systému</option><option value="light" ${getTheme()==='light'?'selected':''}>Svetlá</option><option value="dark" ${getTheme()==='dark'?'selected':''}>Tmavá</option></select></label>
+  </div><p class="note">Téma sa pamätá v tomto prehliadači. Rýchlo ju prepnete aj tlačidlom „Téma“ v hlavičke.</p></div>
+  <div class="card"><h2>Firma</h2><div class="form-grid">
+    ${inp('companyName','Názov',S.companyName)}${inp('ico','IČO',S.ico)}${inp('dic','DIČ',S.dic)}${inp('icdph','IČ DPH',S.icdph)}
+    <label style="grid-column:1/-1">DPH<select data-set="vatMode">
+      <option value="none" ${S.vatMode==='none'?'selected':''}>Neplatiteľ DPH</option>
+      <option value="7a" ${S.vatMode==='7a'?'selected':''}>Registrovaný podľa § 7a (oslobodená činnosť, služby zo zahraničia)</option>
+      <option value="payer" ${S.vatMode==='payer'?'selected':''}>Platiteľ DPH s nárokom na odpočet</option></select></label>
+  </div><p class="note">§ 7a: pri výdavku od zahraničného dodávateľa zaškrtnete samozdanenie, aplikácia dopočíta DPH na úhradu a pripočíta ju k nákladu. Platiteľ s odpočtom zadáva sumy s DPH a prehľady sa rátajú zo základu bez DPH.</p></div>
+
+  <div class="card"><h2>Údaje a súbor</h2>
+    <p>${fileHandle?`Pripojený súbor: <b>${esc(fileHandle.name)}</b> – zmeny sa ukladajú automaticky.`:'Nie je pripojený žiadny súbor.'}</p>
+    <div class="toolbar"><button data-act="open">Otvoriť súbor…</button>${fsSupported?'<button data-act="new">Uložiť ako nový súbor…</button>':''}<button data-act="download">Stiahnuť zálohu (JSON)</button><button data-act="import-merge">Pridať záznamy z iného JSON…</button></div>
+    <p class="note">Odporúčanie: súbor uložte do priečinka OneDrive (napr. <i>OneDrive\\BENCON\\bencon-data.json</i>). OneDrive ho sám zosynchronizuje do cloudu a na ďalšie počítače. V Chrome pri prvom otvorení zvoľte „Povoliť pri každej návšteve“, aby ste nemuseli potvrdzovať prístup zakaždým.
+    Záznamov: ${data.transactions.length} transakcií, ${data.trips.length} jázd. ${data.updatedAt?'Posledná zmena '+new Date(data.updatedAt).toLocaleString('sk-SK'):''}</p>
+  </div>
+
+  <div class="card"><h2>Daňové parametre</h2><div class="form-grid">
+    ${inp('tax.bands.0.upTo','Hranica 10 % sadzby (výnosy €)',T.bands[0].upTo,'num')}${inp('tax.bands.0.rate','Znížená sadzba %',T.bands[0].rate,'num')}
+    ${inp('tax.bands.1.upTo','Hranica základnej sadzby (€)',T.bands[1].upTo,'num')}${inp('tax.bands.1.rate','Základná sadzba %',T.bands[1].rate,'num')}${inp('tax.bands.2.rate','Najvyššia sadzba %',T.bands[2].rate,'num')}
+    ${inp('tax.dividendRate','Daň z dividend %',T.dividendRate,'num')}${inp('tax.dividendShare','Vyplatiť ako dividendu % zisku',T.dividendShare,'num')}
+    ${inp('tax.vatThreshold','Limit registrácie DPH (€)',T.vatThreshold,'num')}${inp('tax.vatHardThreshold','Okamžitý limit DPH (€)',T.vatHardThreshold,'num')}
+    ${inp('tax.advanceQuarterly','Preddavky štvrťročne ak daň > (€)',T.advanceQuarterly,'num')}${inp('tax.advanceMonthly','Preddavky mesačne ak daň > (€)',T.advanceMonthly,'num')}
+  </div>
+  <h3><label style="display:flex;gap:6px;align-items:center;font-size:13.5px;color:var(--text)"><input type="checkbox" data-set="tax.licenceEnabled" ${T.licenceEnabled?'checked':''}> Minimálna daň (daňová licencia)</label></h3>
+  <div class="form-grid">${T.licence.map((b,i)=>`${b.upTo!=null?inp(`tax.licence.${i}.upTo`,`Pásmo ${i+1} – výnosy do (€)`,b.upTo,'num'):'<label>Pásmo '+(i+1)+' – nad posledným</label>'}${inp(`tax.licence.${i}.amount`,`Pásmo ${i+1} – suma (€)`,b.amount,'num')}`).join('')}</div>
+  <p class="note">Predvolené hodnoty zodpovedajú pravidlám platným od 2025 (10 / 21 / 24 %, licencia 340 / 960 / 1 920 / 3 840 €). Daň z dividend 7 % platí pre zisky za obdobia od 1. 1. 2025 (za rok 2024 10 %). Ak sa zákon zmení, upravte ich tu.</p></div>
+
+  <div class="card"><h2>Vozidlo a kniha jázd</h2><div class="form-grid">
+    ${inp('vehicle.ecv','EČV',V.ecv)}${inp('vehicle.type','Typ (súkromné/služobné)',V.type)}${inp('vehicle.kind','Druh',V.kind)}${inp('vehicle.fuel','PHM',V.fuel)}
+    ${inp('vehicle.consumption','Normovaná spotreba l/100 km',V.consumption,'num')}${inp('vehicle.driver','Vodič (pre tlač)',V.driver)}
+  </div>
+  <div class="grid g2" style="margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+    <div><h3 style="margin-top:0">Základná náhrada €/km podľa roka</h3>
+      <table><tbody>${Object.keys(V.ratesByYear||{}).sort().map(y=>`<tr><td>${y}</td><td class="num"><input data-rate-year="${y}" inputmode="decimal" style="width:90px;text-align:right" value="${String(V.ratesByYear[y]).replace('.',',')}"></td><td><button class="small danger" data-act="del-rate-year" data-y="${y}" title="Zmazať">✕</button></td></tr>`).join('')}</tbody></table>
+      <button class="small" style="margin-top:6px" data-act="add-rate-year">+ Pridať rok</button>
+      <p class="note">Platí pre celý rok; ak rok chýba, použije sa posledný zadaný.</p></div>
+    <div><h3 style="margin-top:0">Cena PHM €/l podľa mesiaca – ${year()}</h3>
+      <table><tbody>${MONTHS.map((mn,i)=>{ const k=year()+'-'+String(i+1).padStart(2,'0'), val=V.fuelByMonth?.[k]; return `<tr><td>${mn}</td><td class="num"><input data-fuel-month="${k}" inputmode="decimal" style="width:90px;text-align:right" value="${val!=null?String(val).replace('.',','):''}" placeholder="${num3(fuelFor(k+'-01'))}"></td></tr>`; }).join('')}</tbody></table>
+      <p class="note">Prázdny mesiac preberá cenu z predchádzajúceho mesiaca (sivé číslo). Iný rok zvolíte hore pri „Rok“.</p></div>
+  </div>
+  <p class="note">Nové jazdy dostanú sadzbu podľa roka a cenu PHM podľa mesiaca svojho dátumu. Pri zmene sa aplikácia spýta, či prepočítať aj už zapísané jazdy. Každú jazdu možno upraviť aj samostatne.</p></div>
+  </div>
+
+  <div class="card"><h2>Kategórie</h2>
+    <div class="tablewrap"><table><thead><tr><th>Názov</th><th>Typ</th><th>Daňový</th><th class="num">Ročný rozpočet (€)</th><th></th></tr></thead><tbody>
+    ${data.categories.map((c,i)=>`<tr><td><input data-cat="${i}.name" value="${esc(c.name)}" style="width:100%;min-width:220px"></td><td>${c.type==='income'?'príjem':'výdavok'}</td><td>${c.type==='expense'?`<input type="checkbox" data-cat="${i}.deductible" ${c.deductible!==false?'checked':''}>`:''}</td><td class="num"><input data-cat="${i}.budget" inputmode="decimal" value="${c.budget||''}" style="width:110px;text-align:right"></td><td>${used.has(c.id)?'<span class="muted note">používa sa</span>':`<button class="small danger" data-act="del-cat" data-i="${i}">Zmazať</button>`}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="toolbar" style="margin-top:10px"><button data-act="add-cat" data-type="expense">+ Kategória výdavkov</button><button data-act="add-cat" data-type="income">+ Kategória príjmov</button></div>
+  </div>`;
+}
+function setPath(obj, path, val){ const p=path.split('.'); let o=obj; for(let i=0;i<p.length-1;i++) o=o[p[i]]; o[p.at(-1)]=val; }
+function getPath(obj, path){ return path.split('.').reduce((o,k)=>o?.[k], obj); }
+
+/* ============================================================
+   Dialóg
+   ============================================================ */
+function openDialog(html, onOk, onDelete){
+  const dlg=$('#dlg'), form=$('#dlg-form');
+  form.innerHTML = html;
+  form.onsubmit = e => { if(e.submitter?.value==='ok'){ onOk(form); } };
+  const del = form.querySelector('[data-dlg=delete]');
+  if(del) del.onclick = () => { if(onDelete()) dlg.close(); };
+  dlg.showModal();
+  form.querySelector('input:not([type=hidden]):not([type=date]),select')?.focus();
+}
+
+/* ============================================================
+   Udalosti
+   ============================================================ */
+$('#tabs').addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return; state.tab=b.dataset.tab; render(); });
+$('#year-sel').addEventListener('change', e => { data.settings.year = +e.target.value; render(); });
+$('#btn-open').addEventListener('click', openFile);
+$('#btn-save').addEventListener('click', () => fileHandle || !fsSupported ? saveFile(true) : newFile());
+document.addEventListener('keydown', e => { if((e.ctrlKey||e.metaKey) && e.key==='s'){ e.preventDefault(); fileHandle||!fsSupported ? saveFile(true) : newFile(); } });
+
+$('#main').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if(!b) return;
+  const a = b.dataset.act;
+  if(a==='period'){ state.period=b.dataset.v; render(); }
+  else if(a==='add-rate-year'){ const V=data.settings.vehicle; const ys=Object.keys(V.ratesByYear).map(Number); const def=ys.length?Math.max(...ys)+1:new Date().getFullYear(); const y=prompt('Rok:', def); if(!y || !/^\d{4}$/.test(y.trim())) return; const r=prompt('Základná náhrada €/km pre rok '+y.trim()+':', String(rateFor(y.trim()+'-01-01')).replace('.',',')); if(r==null) return; V.ratesByYear[y.trim()]=parseNum(r); changed(); render(); }
+  else if(a==='del-rate-year'){ const V=data.settings.vehicle; if(Object.keys(V.ratesByYear).length<2){ alert('Musí ostať aspoň jeden rok.'); return; } if(confirm('Zmazať sadzbu pre rok '+b.dataset.y+'? Už zapísané jazdy sa nezmenia.')){ delete V.ratesByYear[b.dataset.y]; changed(); render(); } }
+  else if(a==='cmp-reset'){ data.settings.compare = defaultData().settings.compare; changed(); render(); }
+  else if(a==='open') openFile();
+  else if(a==='new') newFile();
+  else if(a==='reconnect'){ try{ if(await verifyPerm(pendingHandle,true)) await loadFromHandle(pendingHandle); }catch(err){ alert('Súbor sa nepodarilo otvoriť: '+err.message); pendingHandle=null; render(); } }
+  else if(a==='download') downloadJSON();
+  else if(a==='import-merge') importMerge();
+  else if(a==='add-income' || a==='add-expense'){ txDialog(null); const f=$('#dlg-form'); f.type.value = a==='add-income'?'income':'expense'; f.type.dispatchEvent(new Event('change')); if(state.txMonth!=='all'){ const mo=+state.txMonth; const d=todayStr(); if(monthIdx(d)!==mo || !d.startsWith(String(year()))) f.date.value = year()+'-'+String(mo+1).padStart(2,'0')+'-01'; } }
+  else if(a==='edit-tx') txDialog(data.transactions.find(t=>t.id===b.dataset.id));
+  else if(a==='copy-recurring') copyRecurring();
+  else if(a==='csv') exportCSV();
+  else if(a==='print-month') printMonth();
+  else if(a==='print-trips') printTrips();
+  else if(a==='post-trips') postTrips();
+  else if(a==='edit-trip') tripDialog(data.trips.find(t=>t.id===b.dataset.id));
+  else if(a==='add-cat'){ const name=prompt('Názov novej kategórie:'); if(!name) return; data.categories.push({id:'c'+Date.now().toString(36), name:name.trim(), type:b.dataset.type, deductible:true, budget:0}); changed(); render(); }
+  else if(a==='del-cat'){ data.categories.splice(+b.dataset.i,1); changed(); render(); }
+});
+
+$('#main').addEventListener('change', e => {
+  const el = e.target;
+  if(el.dataset.f){ state[el.dataset.f] = el.value; render(); return; }
+  if(el.id==='theme-sel'){ setTheme(el.value); return; }
+  if(el.dataset.rateYear){ const y=el.dataset.rateYear, v=parseNum(el.value); if(v>0){ data.settings.vehicle.ratesByYear[y]=v; applyToTrips('rate', y, v, 'rok '+y); } changed(); render(); return; }
+  if(el.dataset.fuelMonth){ const m=el.dataset.fuelMonth, V=data.settings.vehicle; V.fuelByMonth ||= {};
+    if(el.value.trim()===''){ delete V.fuelByMonth[m]; } else { const v=parseNum(el.value); if(v>0){ V.fuelByMonth[m]=v; applyToTrips('fuelPrice', m, v, MONTHS[+m.slice(5,7)-1].toLowerCase()+' '+m.slice(0,4)); } }
+    changed(); render(); return; }
+  if(el.dataset.cmp){ const v=el.value.trim(); data.settings.compare[el.dataset.cmp] = v==='' && CMP_AUTO.includes(el.dataset.cmp) ? null : parseNum(v); changed(); render(); return; }
+  if(el.dataset.tax){ data.settings.tax[el.dataset.tax] = el.dataset.tax==='projection' ? el.value : parseNum(el.value); changed(); render(); return; }
+  if(el.dataset.set){
+    const path=el.dataset.set, old=getPath(data.settings,path);
+    const val = el.type==='checkbox' ? el.checked : (typeof old==='number' ? parseNum(el.value) : el.value);
+    setPath(data.settings, path, val); changed(); render(); return;
+  }
+  if(el.dataset.cat){
+    const [i,k]=el.dataset.cat.split('.'); const c=data.categories[+i];
+    c[k] = k==='deductible' ? el.checked : k==='budget' ? parseNum(el.value) : el.value;
+    changed(); render();
+  }
+});
+$('#main').addEventListener('input', e => {
+  if(e.target.dataset.f==='txSearch'){ state.txSearch=e.target.value; clearTimeout(window._st); window._st=setTimeout(()=>{ const pos=e.target.selectionStart; render(); const i=$('[data-f=txSearch]'); i.focus(); i.setSelectionRange(pos,pos); },250); }
+});
+
+async function importMerge(){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='.json';
+  inp.onchange = async () => {
+    try{
+      const d = migrate(JSON.parse(await inp.files[0].text()));
+      const ids = new Set(data.transactions.map(t=>t.id)), tids = new Set(data.trips.map(t=>t.id)), cids=new Set(data.categories.map(c=>c.id));
+      const nt = d.transactions.filter(t=>!ids.has(t.id)), ntr = d.trips.filter(t=>!tids.has(t.id));
+      d.categories.filter(c=>!cids.has(c.id)).forEach(c=>data.categories.push(c));
+      data.transactions.push(...nt); data.trips.push(...ntr); changed(); render();
+      toast(`Pridaných ${nt.length} transakcií a ${ntr.length} jázd`);
+    }catch(err){ alert('Chyba: '+err.message); }
+  };
+  inp.click();
+}
+
+/* ============================================================
+   Štart
+   ============================================================ */
+/* Téma: 'auto' | 'light' | 'dark' – uložená v tomto prehliadači */
+function getTheme(){ try{ return localStorage.getItem('bencon-theme') || 'auto'; }catch(e){ return 'auto'; } }
+function applyTheme(t){ if(t==='light'||t==='dark') document.documentElement.dataset.theme=t; else delete document.documentElement.dataset.theme; }
+function setTheme(t){ try{ localStorage.setItem('bencon-theme', t); }catch(e){} applyTheme(t); render(); }
+applyTheme(getTheme());
+$('#btn-theme').addEventListener('click', () => { const dark = getTheme()==='dark' || (getTheme()==='auto' && matchMedia('(prefers-color-scheme: dark)').matches); setTheme(dark ? 'light' : 'dark'); });
+(async function init(){
+  try{ const b = localStorage.getItem('bencon-backup'); if(b) data = migrate(JSON.parse(b)); }catch(e){}
+  if(fsSupported){
+    const h = await idbGet('handle');
+    if(h){
+      try{
+        if((await h.queryPermission({mode:'readwrite'}))==='granted') await loadFromHandle(h);
+        else pendingHandle = h;
+      }catch(e){ pendingHandle = null; }
+    }
+  }
+  render();
+})();
+</script>
+</body>
+</html>
