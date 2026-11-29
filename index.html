@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1f5fbf">
 <title>BENCON – príjmy a výdavky</title>
 <style>
 :root{
@@ -78,6 +81,21 @@ tr.trip-p td:first-child{border-left:4px solid var(--trip-p)} tr.trip-p td{backg
 .pill-b{background:color-mix(in srgb,var(--trip-b) 18%,transparent);color:var(--text)} .pill-p{background:color-mix(in srgb,var(--trip-p) 25%,transparent);color:var(--text)}
 tr.trip-total td{font-size:15px;font-weight:700;background:color-mix(in srgb,var(--trip-b) 20%,var(--surface));border-top:3px solid var(--trip-b);padding-top:9px;padding-bottom:9px}
 .theme-sw{display:inline-flex}
+#fab{display:none}
+[hidden]{display:none!important}
+@media (max-width:700px){
+  header{padding:8px 12px;gap:8px} header h1{font-size:15px;flex-basis:100%}
+  header button{padding:5px 9px}
+  #btn-open{display:none}
+  nav#tabs{flex-wrap:nowrap;overflow-x:auto;padding:0 8px;scrollbar-width:none} nav#tabs::-webkit-scrollbar{display:none}
+  nav#tabs button{white-space:nowrap;flex:0 0 auto}
+  input,select,textarea{font-size:16px}
+  .card{padding:12px}
+  dialog{padding:14px;width:calc(100vw - 16px);max-height:calc(100vh - 32px)}
+  #fab{display:block;position:fixed;right:16px;bottom:20px;z-index:15;border-radius:999px;padding:13px 20px;font-size:15px;font-weight:600;box-shadow:0 6px 18px rgba(0,0,0,.25);background:var(--accent);color:var(--accent-text);border:0}
+  #fab[hidden]{display:none}
+  main{padding-bottom:84px}
+}
 main{padding:16px;max-width:1400px;margin:0 auto}
 .spacer{flex:1}
 button,.btn{font:inherit;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:7px;padding:6px 12px;cursor:pointer}
@@ -190,6 +208,7 @@ tr.r-inc td:first-child{border-left:4px solid var(--pos)} tr.r-exp td:first-chil
 <main id="main"></main>
 <dialog id="dlg"><form method="dialog" id="dlg-form"></form></dialog>
 <div class="toast" id="toast"></div>
+<button id="fab" hidden>+ Výdavok</button>
 <div id="print-root"></div>
 <input type="file" id="file-input" accept=".json,application/json" hidden>
 
@@ -206,7 +225,7 @@ function defaultData(){
   return {
     app:'bencon-financie', version:APP_VERSION, updatedAt:null,
     settings:{
-      companyName:'BENCON s.r.o.', ico:'53001621', dic:'', icdph:'', vatMode:'7a',
+      companyName:'Moja s.r.o.', ico:'', dic:'', icdph:'', vatMode:'7a',
       year:new Date().getFullYear(),
       tax:{
         bands:[{upTo:100000,rate:10},{upTo:5000000,rate:21},{upTo:null,rate:24}],
@@ -220,7 +239,7 @@ function defaultData(){
         spMin:null, zpMin:null, spReg:null, zpReg:null, accountantSzco:0,
         spRate:33.15, zpRate:16, coef:1.486, minBase:762, maxBaseSp:16764,
         zm:284.13, flatRate:60, flatMax:20000, szcoLowRate:15, lowRateLimit:100000, fo1:19, fo2:25 },
-      vehicle:{ecv:'AA661TM', type:'Súkromné', kind:'Osobné', consumption:6.3, fuel:'benzín', rate:0.313, fuelPrice:1.949, driver:'', ratesByYear:{'2026':0.313}, fuelByMonth:{}}
+      vehicle:{ecv:'', type:'Súkromné', kind:'Osobné', consumption:6.3, fuel:'benzín', rate:0.313, fuelPrice:1.949, driver:'', ratesByYear:{'2026':0.313}, fuelByMonth:{}}
     },
     categories:[
       {id:'prov_uvery',name:'Provízie – úvery a hypotéky',type:'income',deductible:true,budget:0},
@@ -308,8 +327,118 @@ async function idbGet(k){ try{ const db=await idb(); return await new Promise((r
 
 function backupLocal(){ try{ localStorage.setItem('bencon-backup', JSON.stringify(data)); }catch(e){} }
 
+/* ============================================================
+   OneDrive cez Microsoft Graph (prihlásenie Microsoft účtom, OAuth2 + PKCE)
+   ============================================================ */
+const DEFAULT_CLIENT_ID = '';   // ← sem môžete vložiť Application (client) ID z registrácie aplikácie
+const OD_SCOPES = 'Files.ReadWrite offline_access openid profile';
+const OD_AUTH = 'https://login.microsoftonline.com/common/oauth2/v2.0';
+const lsGet = (k,d=null) => { try{ const v=localStorage.getItem(k); return v==null?d:v; }catch(e){ return d; } };
+const lsSet = (k,v) => { try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k,v); }catch(e){} };
+const od = {
+  active:false, needLogin:false, etag:null,
+  clientId(){ return (lsGet('bencon-od-client') || DEFAULT_CLIENT_ID).trim(); },
+  path(){ return (lsGet('bencon-od-path') || 'BENCON/bencon-data.json').replace(/^\/+/,''); },
+  redirect(){ return location.origin + location.pathname.replace(/index\.html$/,''); },
+  available(){ return location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1'; },
+  tokens(){ try{ return JSON.parse(lsGet('bencon-od-tokens')||'null'); }catch(e){ return null; } },
+  saveTokens(t){ lsSet('bencon-od-tokens', t ? JSON.stringify(t) : null); }
+};
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function odLogin(){
+  if(!od.available()){ alert('OneDrive funguje len keď je aplikácia otvorená z webovej adresy (https), napr. z GitHub Pages. Pri otvorení zo súboru použite „Otvoriť súbor“.'); return; }
+  if(!od.clientId()){ alert('Najprv zadajte Client ID v Nastaveniach → OneDrive (postup je v návode).'); state.tab='set'; render(); return; }
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  const st = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  lsSet('bencon-pkce', JSON.stringify({verifier, st}));
+  const q = new URLSearchParams({client_id:od.clientId(), response_type:'code', redirect_uri:od.redirect(), response_mode:'query', scope:OD_SCOPES, code_challenge:challenge, code_challenge_method:'S256', state:st});
+  location.assign(OD_AUTH+'/authorize?'+q);
+}
+async function odTokenRequest(params){
+  const r = await fetch(OD_AUTH+'/token', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({client_id:od.clientId(), scope:OD_SCOPES, ...params})});
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error_description || j.error || ('HTTP '+r.status));
+  const old = od.tokens() || {};
+  const t = {access:j.access_token, refresh:j.refresh_token || old.refresh, exp:Date.now()+((j.expires_in||3600)-120)*1000};
+  od.saveTokens(t); return t;
+}
+async function odHandleRedirect(){
+  const p = new URLSearchParams(location.search);
+  if(!p.has('code') && !p.has('error')) return false;
+  const saved = (()=>{ try{ return JSON.parse(lsGet('bencon-pkce')||'null'); }catch(e){ return null; } })(); lsSet('bencon-pkce', null);
+  history.replaceState(null, '', od.redirect());
+  if(p.has('error')){ alert('Prihlásenie k OneDrive zlyhalo: '+(p.get('error_description')||p.get('error'))); return false; }
+  if(!saved || saved.st!==p.get('state')){ alert('Prihlásenie zlyhalo (neplatný stav). Skúste to znova.'); return false; }
+  try{ await odTokenRequest({grant_type:'authorization_code', code:p.get('code'), redirect_uri:od.redirect(), code_verifier:saved.verifier}); }
+  catch(e){ alert('Prihlásenie k OneDrive zlyhalo: '+e.message); return false; }
+  lsSet('bencon-storage','onedrive'); return true;
+}
+async function odToken(){
+  let t = od.tokens(); if(!t) throw new Error('login');
+  if(Date.now() < t.exp) return t.access;
+  if(!t.refresh) throw new Error('login');
+  try{ return (await odTokenRequest({grant_type:'refresh_token', refresh_token:t.refresh})).access; }
+  catch(e){ od.saveTokens(null); throw new Error('login'); }
+}
+async function graph(method, url, body, headers={}){
+  const tok = await odToken();
+  return fetch('https://graph.microsoft.com/v1.0'+url, {method, headers:{Authorization:'Bearer '+tok, ...headers}, body});
+}
+const odItemUrl = () => '/me/drive/root:/' + od.path().split('/').map(encodeURIComponent).join('/');
+function odLoginNeeded(){ od.active=false; od.needLogin=true; render(); }
+async function odLoad(silent){
+  try{
+    const r = await graph('GET', odItemUrl());
+    if(r.status===404){
+      if(confirm(`Súbor ${od.path()} na OneDrive zatiaľ neexistuje. Vytvoriť ho z aktuálnych dát v aplikácii (${data.transactions.length} transakcií, ${data.trips.length} jázd)?`)){ od.active=true; od.etag=null; fileHandle=null; await odSave(true); render(); }
+      return false;
+    }
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const meta = await r.json();
+    const f = await fetch(meta['@microsoft.graph.downloadUrl']);
+    if(!f.ok) throw new Error('stiahnutie HTTP '+f.status);
+    const txt = await f.text();
+    data = migrate(txt.trim() ? JSON.parse(txt) : {});
+    od.active = true; od.needLogin = false; od.etag = meta.eTag; fileHandle = null; dirty = false;
+    lsSet('bencon-storage','onedrive');
+    backupLocal(); render(); setStatus(); if(!silent) toast('Načítané z OneDrive: '+od.path());
+    return true;
+  }catch(e){
+    if(e.message==='login'){ odLoginNeeded(); return false; }
+    console.error(e); toast('OneDrive: '+e.message); return false;
+  }
+}
+async function odSave(force){
+  clearTimeout(saveTimer);
+  try{
+    saving = true; setStatus();
+    const h = {'Content-Type':'application/json'};
+    if(!force && od.etag) h['If-Match'] = od.etag;
+    let r = await graph('PUT', odItemUrl()+':/content', JSON.stringify(data, null, 1), h);
+    if(r.status===412){
+      saving = false; setStatus();
+      if(confirm('Súbor na OneDrive medzitým zmenilo iné zariadenie.\n\nOK = načítať verziu z OneDrive (vaše posledné zmeny sa stratia)\nZrušiť = prepísať OneDrive vašimi zmenami')){ await odLoad(); return; }
+      saving = true; setStatus();
+      r = await graph('PUT', odItemUrl()+':/content', JSON.stringify(data, null, 1), {'Content-Type':'application/json'});
+    }
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const meta = await r.json(); od.etag = meta.eTag; dirty = false;
+  }catch(e){
+    if(e.message==='login'){ saving=false; odLoginNeeded(); return; }
+    console.error(e); toast('Uloženie na OneDrive zlyhalo: '+e.message+' – skúsim znova pri ďalšej zmene');
+  }
+  saving = false; setStatus();
+}
+function odDisconnect(){
+  if(!confirm('Odpojiť OneDrive na tomto zariadení? Dáta na OneDrive ostanú, len sa odhlásite.')) return;
+  od.active=false; od.needLogin=false; od.etag=null; od.saveTokens(null); lsSet('bencon-storage','local'); render();
+}
+
 function setStatus(){
   const dot=$('#file-dot'), st=$('#file-status'), chip=$('#file-chip');
+  if(od.active){ chip.title='OneDrive: '+od.path(); const n='OneDrive';
+    if(saving){ dot.className='dot dirty'; st.textContent='Ukladám na OneDrive…'; } else if(dirty){ dot.className='dot dirty'; st.textContent=n+' – neuložené'; } else { dot.className='dot ok'; st.textContent=n+' – uložené'; } return; }
   if(!fileHandle){ dot.className='dot off'; st.textContent = fsSupported ? 'Bez súboru – len v prehliadači' : 'Bez súboru (záloha: Stiahnuť)'; chip.title='Dáta sú zatiaľ len v tomto prehliadači. Otvorte alebo vytvorte JSON súbor v priečinku OneDrive.'; return; }
   chip.title = 'Súbor: ' + fileHandle.name;
   if(saving){ dot.className='dot dirty'; st.textContent='Ukladám…'; }
@@ -320,7 +449,7 @@ function setStatus(){
 function changed(){
   data.updatedAt = new Date().toISOString();
   dirty = true; backupLocal(); setStatus();
-  if(fileHandle){ clearTimeout(saveTimer); saveTimer = setTimeout(()=>saveFile(), 900); }
+  if(fileHandle || od.active){ clearTimeout(saveTimer); saveTimer = setTimeout(()=>saveFile(), 900); }
 }
 
 function migrate(d){
@@ -372,6 +501,8 @@ async function loadFromHandle(h){
 
 async function openFile(){
   if(dirty && !confirm('Máte neuložené zmeny. Otvorením iného súboru sa stratia. Pokračovať?')) return;
+  if(od.active && !confirm('Teraz pracujete s OneDrive. Otvorením lokálneho súboru sa na tomto zariadení prepnete na lokálny súbor. Pokračovať?')) return;
+  if(od.active){ od.active=false; lsSet('bencon-storage','local'); }
   if(!fsSupported){ $('#file-input').click(); return; }
   try{
     const [h] = await window.showOpenFilePicker({types:[{description:'JSON dáta',accept:{'application/json':['.json']}}]});
@@ -390,6 +521,7 @@ async function newFile(){
 }
 
 async function saveFile(force){
+  if(od.active) return odSave(force);
   if(!fileHandle){ if(!fsSupported){ downloadJSON(); return; } return newFile(); }
   clearTimeout(saveTimer);
   try{
@@ -426,6 +558,12 @@ $('#file-input').addEventListener('change', async e => {
 
 /* Pri návrate do okna skontrolovať, či OneDrive nezmenil súbor */
 window.addEventListener('focus', async () => {
+  if(od.active && !saving){
+    try{ const r = await graph('GET', odItemUrl()); if(r.ok){ const m = await r.json(); if(od.etag && m.eTag!==od.etag){
+      if(!dirty){ await odLoad(true); toast('Načítaná novšia verzia z OneDrive'); }
+      else if(confirm('Dáta na OneDrive zmenilo iné zariadenie a vy máte neuložené zmeny.\nOK = načítať verziu z OneDrive\nZrušiť = ponechať vaše zmeny')) await odLoad(); } } }catch(e){}
+    return;
+  }
   if(!fileHandle || saving) return;
   try{
     if((await fileHandle.queryPermission({mode:'readwrite'}))!=='granted') return;
@@ -535,6 +673,9 @@ function render(){
   const views = {dash:viewDash, tx:viewTx, month:viewMonth, tax:viewTax, trips:viewTrips, cmp:viewCompare, set:viewSettings};
   $('#main').dataset.view = state.tab;
   $('#tabs').style.setProperty('--nav', `var(--t-${state.tab})`);
+  $('#fab').hidden = state.tab==='set' || state.tab==='cmp';
+  $('#fab').textContent = state.tab==='trips' ? '+ Jazda' : '+ Výdavok';
+  document.querySelector('#tabs button.active')?.scrollIntoView({block:'nearest',inline:'nearest'});
   $('#main').innerHTML = bannerHTML() + views[state.tab]();
   afterRender[state.tab]?.();
   setStatus();
@@ -542,9 +683,10 @@ function render(){
 const afterRender = {};
 
 function bannerHTML(){
-  if(fileHandle) return '';
+  if(fileHandle || od.active) return '';
+  if(od.needLogin) return `<div class="banner"><b>Prihláste sa k OneDrive</b><span class="note">Prihlásenie vypršalo alebo ste sa odhlásili. Dáta sú bezpečne na OneDrive (${esc(od.path())}).</span><button class="primary" data-act="od-login">Prihlásiť Microsoft účtom</button></div>`;
   if(pendingHandle) return `<div class="banner"><b>Naposledy použitý súbor: ${esc(pendingHandle.name)}</b><span class="note">Chrome z bezpečnostných dôvodov potrebuje jedno kliknutie na povolenie prístupu.</span><button class="primary" data-act="reconnect">Pokračovať so súborom</button><button data-act="open">Otvoriť iný</button></div>`;
-  return `<div class="banner"><b>Dáta zatiaľ nie sú uložené v súbore.</b><span class="note">${fsSupported ? 'Otvorte existujúci JSON alebo vytvorte nový v priečinku OneDrive – potom sa každá zmena uloží automaticky.' : 'Tento prehliadač nepodporuje priamy zápis do súboru. Použite Chrome alebo Edge, prípadne ukladajte cez „Stiahnuť zálohu“.'}</span><button class="primary" data-act="open">Otvoriť súbor</button>${fsSupported?'<button data-act="new">Vytvoriť nový súbor</button>':''}</div>`;
+  return `<div class="banner"><b>Dáta zatiaľ nie sú uložené v súbore.</b><span class="note">${fsSupported ? 'Otvorte existujúci JSON alebo vytvorte nový v priečinku OneDrive – potom sa každá zmena uloží automaticky.' : 'Tento prehliadač nepodporuje priamy zápis do súboru. Použite Chrome alebo Edge, prípadne ukladajte cez „Stiahnuť zálohu“.'}</span>${od.available()&&od.clientId()?'<button class="primary" data-act="od-login">Pripojiť OneDrive</button>':''}<button class="${od.available()&&od.clientId()?'':'primary'}" data-act="open">Otvoriť súbor</button>${fsSupported?'<button data-act="new">Vytvoriť nový súbor</button>':''}</div>`;
 }
 
 /* ---------- Prehľad ---------- */
@@ -727,7 +869,7 @@ function txDialog(t){
     changed(); render();
   }, () => { if(confirm('Zmazať tento záznam?')){ data.transactions = data.transactions.filter(x=>x.id!==t.id); changed(); render(); return true; } });
   const form = $('#dlg-form');
-  const rcVis = () => form.querySelectorAll('.rc-row').forEach(el=>el.style.display = form.type.value==='expense' ? '' : 'none');
+  const rcVis = () => form.querySelectorAll('.rc-row').forEach(el=>el.hidden = form.type.value!=='expense');
   form.type.addEventListener('change', ()=>{ form.categoryId.innerHTML = catOpts(form.type.value); rcVis(); }); rcVis();
   form.description.addEventListener('change', ()=>{
     const n = normTxt(form.description.value);
@@ -1087,6 +1229,15 @@ function viewSettings(){
       <option value="payer" ${S.vatMode==='payer'?'selected':''}>Platiteľ DPH s nárokom na odpočet</option></select></label>
   </div><p class="note">§ 7a: pri výdavku od zahraničného dodávateľa zaškrtnete samozdanenie, aplikácia dopočíta DPH na úhradu a pripočíta ju k nákladu. Platiteľ s odpočtom zadáva sumy s DPH a prehľady sa rátajú zo základu bez DPH.</p></div>
 
+  <div class="card"><h2>OneDrive (prístup aj z telefónu)</h2>
+    ${od.active?`<p>Pripojené: <b>${esc(od.path())}</b> na vašom OneDrive – zmeny sa ukladajú automaticky.</p>`:`<p>${od.available()?'OneDrive nie je pripojený na tomto zariadení.':'Aplikácia je otvorená zo súboru v počítači – OneDrive sa dá pripojiť len vo webovej verzii (napr. GitHub Pages).'}</p>`}
+    <div class="form-grid">
+      <label>Client ID aplikácie<input id="od-client" value="${esc(lsGet('bencon-od-client')||'')}" placeholder="${DEFAULT_CLIENT_ID?'(nastavené v súbore aplikácie)':'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'}" autocomplete="off"></label>
+      <label>Cesta k súboru na OneDrive<input id="od-path" value="${esc(od.path())}"></label>
+    </div>
+    <div class="toolbar" style="margin-top:10px">${od.active?'<button data-act="od-reload">Načítať znova</button><button data-act="od-upload">Prepísať OneDrive aktuálnymi dátami</button><button class="danger" data-act="od-logout">Odpojiť</button>':(od.available()?'<button class="primary" data-act="od-login">Prihlásiť Microsoft účtom</button>':'')}</div>
+    <p class="note">Cesta je relatívna ku koreňu OneDrive. Ak máte súbor v počítači v <i>OneDrive\\BENCON\\bencon-data.json</i>, zadajte <i>BENCON/bencon-data.json</i> – počítač aj telefón potom pracujú s tým istým súborom. Nastavenia v tejto karte sa pamätajú len na tomto zariadení.</p>
+  </div>
   <div class="card"><h2>Údaje a súbor</h2>
     <p>${fileHandle?`Pripojený súbor: <b>${esc(fileHandle.name)}</b> – zmeny sa ukladajú automaticky.`:'Nie je pripojený žiadny súbor.'}</p>
     <div class="toolbar"><button data-act="open">Otvoriť súbor…</button>${fsSupported?'<button data-act="new">Uložiť ako nový súbor…</button>':''}<button data-act="download">Stiahnuť zálohu (JSON)</button><button data-act="import-merge">Pridať záznamy z iného JSON…</button></div>
@@ -1150,12 +1301,16 @@ function openDialog(html, onOk, onDelete){
 $('#tabs').addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return; state.tab=b.dataset.tab; render(); });
 $('#year-sel').addEventListener('change', e => { data.settings.year = +e.target.value; render(); });
 $('#btn-open').addEventListener('click', openFile);
-$('#btn-save').addEventListener('click', () => fileHandle || !fsSupported ? saveFile(true) : newFile());
-document.addEventListener('keydown', e => { if((e.ctrlKey||e.metaKey) && e.key==='s'){ e.preventDefault(); fileHandle||!fsSupported ? saveFile(true) : newFile(); } });
+$('#btn-save').addEventListener('click', () => od.active || fileHandle || !fsSupported ? saveFile(true) : newFile());
+document.addEventListener('keydown', e => { if((e.ctrlKey||e.metaKey) && e.key==='s'){ e.preventDefault(); od.active||fileHandle||!fsSupported ? saveFile(true) : newFile(); } });
 
 $('#main').addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if(!b) return;
   const a = b.dataset.act;
+  if(a==='od-login'){ odLogin(); return; }
+  if(a==='od-logout'){ odDisconnect(); return; }
+  if(a==='od-reload'){ if(!dirty || confirm('Neuložené zmeny sa stratia. Pokračovať?')) odLoad(); return; }
+  if(a==='od-upload'){ if(confirm('Prepísať súbor na OneDrive dátami, ktoré máte teraz v aplikácii?')) odSave(true); return; }
   if(a==='period'){ state.period=b.dataset.v; render(); }
   else if(a==='add-rate-year'){ const V=data.settings.vehicle; const ys=Object.keys(V.ratesByYear).map(Number); const def=ys.length?Math.max(...ys)+1:new Date().getFullYear(); const y=prompt('Rok:', def); if(!y || !/^\d{4}$/.test(y.trim())) return; const r=prompt('Základná náhrada €/km pre rok '+y.trim()+':', String(rateFor(y.trim()+'-01-01')).replace('.',',')); if(r==null) return; V.ratesByYear[y.trim()]=parseNum(r); changed(); render(); }
   else if(a==='del-rate-year'){ const V=data.settings.vehicle; if(Object.keys(V.ratesByYear).length<2){ alert('Musí ostať aspoň jeden rok.'); return; } if(confirm('Zmazať sadzbu pre rok '+b.dataset.y+'? Už zapísané jazdy sa nezmenia.')){ delete V.ratesByYear[b.dataset.y]; changed(); render(); } }
@@ -1181,6 +1336,8 @@ $('#main').addEventListener('change', e => {
   const el = e.target;
   if(el.dataset.f){ state[el.dataset.f] = el.value; render(); return; }
   if(el.id==='theme-sel'){ setTheme(el.value); return; }
+  if(el.id==='od-client'){ lsSet('bencon-od-client', el.value.trim()||null); render(); return; }
+  if(el.id==='od-path'){ const v=el.value.trim().replace(/^\/+/,''); if(od.active && v!==od.path() && !confirm('Zmeniť cestu? Aplikácia potom načíta súbor z novej cesty.')){ render(); return; } lsSet('bencon-od-path', v||null); if(od.active) odLoad(); else render(); return; }
   if(el.dataset.rateYear){ const y=el.dataset.rateYear, v=parseNum(el.value); if(v>0){ data.settings.vehicle.ratesByYear[y]=v; applyToTrips('rate', y, v, 'rok '+y); } changed(); render(); return; }
   if(el.dataset.fuelMonth){ const m=el.dataset.fuelMonth, V=data.settings.vehicle; V.fuelByMonth ||= {};
     if(el.value.trim()===''){ delete V.fuelByMonth[m]; } else { const v=parseNum(el.value); if(v>0){ V.fuelByMonth[m]=v; applyToTrips('fuelPrice', m, v, MONTHS[+m.slice(5,7)-1].toLowerCase()+' '+m.slice(0,4)); } }
@@ -1226,8 +1383,18 @@ function applyTheme(t){ if(t==='light'||t==='dark') document.documentElement.dat
 function setTheme(t){ try{ localStorage.setItem('bencon-theme', t); }catch(e){} applyTheme(t); render(); }
 applyTheme(getTheme());
 $('#btn-theme').addEventListener('click', () => { const dark = getTheme()==='dark' || (getTheme()==='auto' && matchMedia('(prefers-color-scheme: dark)').matches); setTheme(dark ? 'light' : 'dark'); });
+$('#fab').addEventListener('click', () => {
+  if(state.tab==='trips'){ const f=$('#trip-add'); f?.scrollIntoView({behavior:'smooth',block:'center'}); setTimeout(()=>f?.purpose.focus(),300); return; }
+  txDialog(null); const f=$('#dlg-form'); f.type.value='expense'; f.type.dispatchEvent(new Event('change'));
+});
 (async function init(){
   try{ const b = localStorage.getItem('bencon-backup'); if(b) data = migrate(JSON.parse(b)); }catch(e){}
+  render();
+  const justLogged = od.available() ? await odHandleRedirect() : false;
+  if(od.available() && (justLogged || lsGet('bencon-storage')==='onedrive')){
+    if(od.tokens()){ await odLoad(!justLogged); } else { od.needLogin = true; }
+    render(); return;
+  }
   if(fsSupported){
     const h = await idbGet('handle');
     if(h){
