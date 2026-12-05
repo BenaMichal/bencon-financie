@@ -122,6 +122,16 @@ input[type=checkbox]{width:auto}
 label{display:block;font-size:12.5px;color:var(--text-2)}
 label > input,label > select,label > textarea{display:block;width:100%;margin-top:2px;color:var(--text)}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.set-sec{padding:0;margin-bottom:10px;border-left:4px solid var(--sc)}
+.set-sec>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;user-select:none;border-radius:10px}
+.set-sec>summary::-webkit-details-marker{display:none}
+.set-sec>summary:hover{background:color-mix(in srgb,var(--sc) 8%,transparent)}
+.set-sec>summary h2{margin:0;flex:1}
+.set-ico{flex:none;width:32px;height:32px;border-radius:8px;background:var(--sc);color:#fff;display:grid;place-items:center}
+.set-chev{flex:none;width:9px;height:9px;border-right:2px solid var(--text-2);border-bottom:2px solid var(--text-2);transform:rotate(45deg);transition:transform .15s;margin-right:4px}
+.set-sec[open]>summary .set-chev{transform:rotate(-135deg)}
+.set-sec[open]>summary{border-bottom:1px solid var(--border);border-radius:10px 10px 0 0;background:color-mix(in srgb,var(--sc) 7%,transparent)}
+.set-body{padding:12px 16px 14px}
 .card h2{font-size:15px;margin:0 0 10px}
 .card h3{font-size:13.5px;margin:14px 0 6px}
 .grid{display:grid;gap:16px}
@@ -1309,23 +1319,35 @@ function viewCompare(){
 }
 
 /* ---------- Nastavenia ---------- */
+const SET_ICONS={
+  look:['var(--c7)','<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>'],
+  firm:['var(--c5)','<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10.5 21v-4h3v4"/>'],
+  od:['#0a84d6','<path d="M7 18h10.5a3.75 3.75 0 0 0 .4-7.48A6 6 0 0 0 6.3 9.6 4.2 4.2 0 0 0 7 18z"/>'],
+  file:['var(--c3)','<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8V6M5 12c0 1.55 3.13 2.8 7 2.8s7-1.25 7-2.8"/>'],
+  tax:['var(--t-tax)','<path d="M18.5 5.5l-13 13"/><circle cx="7.5" cy="7.5" r="2.4"/><circle cx="16.5" cy="16.5" r="2.4"/>'],
+  car:['var(--t-trips)','<path d="M4 16.5v-4l2.2-5h11.6l2.2 5v4z"/><path d="M4 12.5h16"/><circle cx="8" cy="16.5" r="1.7" fill="currentColor"/><circle cx="16" cy="16.5" r="1.7" fill="currentColor"/>'],
+  cat:['var(--c2)','<path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="5" cy="6.5" r="1.3" fill="currentColor"/><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="5" cy="17.5" r="1.3" fill="currentColor"/>']
+};
+const setOpen={};
+function sec(id,title){ const [c,svg]=SET_ICONS[id]; return `<details class="card set-sec" data-sec="${id}" style="--sc:${c}" ${setOpen[id]?'open':''}><summary><span class="set-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${svg}</svg></span><h2>${title}</h2><span class="set-chev"></span></summary><div class="set-body">`; }
+document.addEventListener('toggle', e => { const d=e.target; if(d.matches?.('details.set-sec')) setOpen[d.dataset.sec]=d.open; }, true);
 function viewSettings(){
   const S=data.settings, T=S.tax, V=S.vehicle;
   const inp = (path,label,val,type='text') => `<label>${label}<input data-set="${path}" ${type==='num'?'inputmode="decimal"':''} value="${esc(val ?? '')}"></label>`;
   const used = new Set(data.transactions.map(t=>t.categoryId));
-  return `<div class="grid g2">
-  <div class="card"><h2>Vzhľad</h2><div class="form-grid">
+  return `<div class="set-list">
+  ${sec('look','Vzhľad')}<div class="form-grid">
     <label>Téma aplikácie<select id="theme-sel"><option value="auto" ${getTheme()==='auto'?'selected':''}>Podľa systému</option><option value="light" ${getTheme()==='light'?'selected':''}>Svetlá</option><option value="dark" ${getTheme()==='dark'?'selected':''}>Tmavá</option></select></label>
-  </div><p class="note">Téma sa pamätá v tomto prehliadači. Rýchlo ju prepnete aj tlačidlom „Téma“ v hlavičke.</p></div>
-  <div class="card"><h2>Firma</h2><div class="form-grid">
+  </div><p class="note">Téma sa pamätá v tomto prehliadači. Rýchlo ju prepnete aj tlačidlom „Téma“ v hlavičke.</p></div></details>
+  ${sec('firm','Firma')}<div class="form-grid">
     ${inp('companyName','Názov',S.companyName)}${inp('ico','IČO',S.ico)}${inp('dic','DIČ',S.dic)}${inp('icdph','IČ DPH',S.icdph)}
     <label style="grid-column:1/-1">DPH<select data-set="vatMode">
       <option value="none" ${S.vatMode==='none'?'selected':''}>Neplatiteľ DPH</option>
       <option value="7a" ${S.vatMode==='7a'?'selected':''}>Registrovaný podľa § 7a (oslobodená činnosť, služby zo zahraničia)</option>
       <option value="payer" ${S.vatMode==='payer'?'selected':''}>Platiteľ DPH s nárokom na odpočet</option></select></label>
-  </div><p class="note">§ 7a: pri výdavku od zahraničného dodávateľa zaškrtnete samozdanenie, aplikácia dopočíta DPH na úhradu a pripočíta ju k nákladu. Platiteľ s odpočtom zadáva sumy s DPH a prehľady sa rátajú zo základu bez DPH.</p></div>
+  </div><p class="note">§ 7a: pri výdavku od zahraničného dodávateľa zaškrtnete samozdanenie, aplikácia dopočíta DPH na úhradu a pripočíta ju k nákladu. Platiteľ s odpočtom zadáva sumy s DPH a prehľady sa rátajú zo základu bez DPH.</p></div></details>
 
-  <div class="card"><h2>OneDrive (prístup aj z telefónu)</h2>
+  ${sec('od','OneDrive (prístup aj z telefónu)')}
     ${od.active?`<p>Pripojené: <b>${esc(od.path())}</b> na vašom OneDrive – zmeny sa ukladajú automaticky.</p>`:`<p>${od.available()?'OneDrive nie je pripojený na tomto zariadení.':'Aplikácia je otvorená zo súboru v počítači – OneDrive sa dá pripojiť len vo webovej verzii (napr. GitHub Pages).'}</p>`}
     <div class="form-grid">
       <label>Client ID aplikácie<input id="od-client" value="${esc(lsGet('bencon-od-client')||'')}" placeholder="${DEFAULT_CLIENT_ID?'(nastavené v súbore aplikácie)':'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'}" autocomplete="off"></label>
@@ -1333,15 +1355,15 @@ function viewSettings(){
     </div>
     <div class="toolbar" style="margin-top:10px">${od.active?'<button data-act="od-reload">Načítať znova</button><button data-act="od-upload">Prepísať OneDrive aktuálnymi dátami</button><button class="danger" data-act="od-logout">Odpojiť</button>':(od.available()?'<button class="primary" data-act="od-login">Prihlásiť Microsoft účtom</button>':'')}</div>
     <p class="note">Cesta je relatívna ku koreňu OneDrive. Ak máte súbor v počítači v <i>OneDrive\\BENCON\\bencon-data.json</i>, zadajte <i>BENCON/bencon-data.json</i> – počítač aj telefón potom pracujú s tým istým súborom. Nastavenia v tejto karte sa pamätajú len na tomto zariadení.</p>
-  </div>
-  <div class="card"><h2>Údaje a súbor</h2>
+  </div></details>
+  ${sec('file','Údaje a súbor')}
     <p>${fileHandle?`Pripojený súbor: <b>${esc(fileHandle.name)}</b> – zmeny sa ukladajú automaticky.`:'Nie je pripojený žiadny súbor.'}</p>
     <div class="toolbar"><button data-act="open">Otvoriť súbor…</button>${fsSupported?'<button data-act="new">Uložiť ako nový súbor…</button>':''}<button data-act="download">Stiahnuť zálohu (JSON)</button><button data-act="import-merge">Pridať záznamy z iného JSON…</button></div>
     <p class="note">Odporúčanie: súbor uložte do priečinka OneDrive (napr. <i>OneDrive\\BENCON\\bencon-data.json</i>). OneDrive ho sám zosynchronizuje do cloudu a na ďalšie počítače. V Chrome pri prvom otvorení zvoľte „Povoliť pri každej návšteve“, aby ste nemuseli potvrdzovať prístup zakaždým.
     Záznamov: ${data.transactions.length} transakcií, ${data.trips.length} jázd. ${data.updatedAt?'Posledná zmena '+new Date(data.updatedAt).toLocaleString('sk-SK'):''}</p>
-  </div>
+  </div></details>
 
-  <div class="card"><h2>Daňové parametre</h2><div class="form-grid">
+  ${sec('tax','Daňové parametre')}<div class="form-grid">
     ${inp('tax.bands.0.upTo','Hranica 10 % sadzby (výnosy €)',T.bands[0].upTo,'num')}${inp('tax.bands.0.rate','Znížená sadzba %',T.bands[0].rate,'num')}
     ${inp('tax.bands.1.upTo','Hranica základnej sadzby (€)',T.bands[1].upTo,'num')}${inp('tax.bands.1.rate','Základná sadzba %',T.bands[1].rate,'num')}${inp('tax.bands.2.rate','Najvyššia sadzba %',T.bands[2].rate,'num')}
     ${inp('tax.dividendRate','Daň z dividend %',T.dividendRate,'num')}${inp('tax.dividendShare','Vyplatiť ako dividendu % zisku',T.dividendShare,'num')}
@@ -1350,9 +1372,9 @@ function viewSettings(){
   </div>
   <h3><label style="display:flex;gap:6px;align-items:center;font-size:13.5px;color:var(--text)"><input type="checkbox" data-set="tax.licenceEnabled" ${T.licenceEnabled?'checked':''}> Minimálna daň (daňová licencia)</label></h3>
   <div class="form-grid">${T.licence.map((b,i)=>`${b.upTo!=null?inp(`tax.licence.${i}.upTo`,`Pásmo ${i+1} – výnosy do (€)`,b.upTo,'num'):'<label>Pásmo '+(i+1)+' – nad posledným</label>'}${inp(`tax.licence.${i}.amount`,`Pásmo ${i+1} – suma (€)`,b.amount,'num')}`).join('')}</div>
-  <p class="note">Predvolené hodnoty zodpovedajú pravidlám platným od 2025 (10 / 21 / 24 %, licencia 340 / 960 / 1 920 / 3 840 €). Daň z dividend 7 % platí pre zisky za obdobia od 1. 1. 2025 (za rok 2024 10 %). Ak sa zákon zmení, upravte ich tu.</p></div>
+  <p class="note">Predvolené hodnoty zodpovedajú pravidlám platným od 2025 (10 / 21 / 24 %, licencia 340 / 960 / 1 920 / 3 840 €). Daň z dividend 7 % platí pre zisky za obdobia od 1. 1. 2025 (za rok 2024 10 %). Ak sa zákon zmení, upravte ich tu.</p></div></details>
 
-  <div class="card"><h2>Vozidlo a kniha jázd</h2><div class="form-grid">
+  ${sec('car','Vozidlo a kniha jázd')}<div class="form-grid">
     ${inp('vehicle.ecv','EČV',V.ecv)}${inp('vehicle.type','Typ (súkromné/služobné)',V.type)}${inp('vehicle.kind','Druh',V.kind)}${inp('vehicle.fuel','PHM',V.fuel)}
     ${inp('vehicle.consumption','Normovaná spotreba l/100 km',V.consumption,'num')}${inp('vehicle.driver','Vodič (pre tlač)',V.driver)}
   </div>
@@ -1371,15 +1393,15 @@ function viewSettings(){
       <table><tbody>${MONTHS.map((mn,i)=>{ const k=year()+'-'+String(i+1).padStart(2,'0'), val=V.fuelByMonth?.[k]; return `<tr><td>${mn}</td><td class="num"><input data-fuel-month="${k}" inputmode="decimal" style="width:90px;text-align:right" value="${val!=null?String(val).replace('.',','):''}" placeholder="${num3(fuelFor(k+'-01'))}"></td></tr>`; }).join('')}</tbody></table>
       <p class="note">Prázdny mesiac preberá cenu z predchádzajúceho mesiaca (sivé číslo). Iný rok zvolíte hore pri „Rok“.</p></div>
   </div>
-  <p class="note">Nové jazdy dostanú sadzbu podľa roka a cenu PHM podľa mesiaca svojho dátumu. Pri zmene sa aplikácia spýta, či prepočítať aj už zapísané jazdy. Každú jazdu možno upraviť aj samostatne.</p></div>
+  <p class="note">Nové jazdy dostanú sadzbu podľa roka a cenu PHM podľa mesiaca svojho dátumu. Pri zmene sa aplikácia spýta, či prepočítať aj už zapísané jazdy. Každú jazdu možno upraviť aj samostatne.</p></div></details>
   </div>
 
-  <div class="card"><h2>Kategórie</h2>
+  ${sec('cat','Kategórie')}
     <div class="tablewrap"><table><thead><tr><th>Názov</th><th>Typ</th><th>Daňový</th><th class="num">Ročný rozpočet (€)</th><th></th></tr></thead><tbody>
     ${data.categories.map((c,i)=>`<tr><td><input data-cat="${i}.name" value="${esc(c.name)}" style="width:100%;min-width:220px"></td><td>${c.type==='income'?'príjem':'výdavok'}</td><td>${c.type==='expense'?`<input type="checkbox" data-cat="${i}.deductible" ${c.deductible!==false?'checked':''}>`:''}</td><td class="num"><input data-cat="${i}.budget" inputmode="decimal" value="${c.budget||''}" style="width:110px;text-align:right"></td><td>${used.has(c.id)?'<span class="muted note">používa sa</span>':`<button class="small danger" data-act="del-cat" data-i="${i}">Zmazať</button>`}</td></tr>`).join('')}
     </tbody></table></div>
     <div class="toolbar" style="margin-top:10px"><button data-act="add-cat" data-type="expense">+ Kategória výdavkov</button><button data-act="add-cat" data-type="income">+ Kategória príjmov</button></div>
-  </div>`;
+  </div></details>`;
 }
 function setPath(obj, path, val){ const p=path.split('.'); let o=obj; for(let i=0;i<p.length-1;i++) o=o[p[i]]; o[p.at(-1)]=val; }
 function getPath(obj, path){ return path.split('.').reduce((o,k)=>o?.[k], obj); }
