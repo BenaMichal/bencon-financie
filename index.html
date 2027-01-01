@@ -1590,12 +1590,24 @@ async function importMerge(){
   const inp=document.createElement('input'); inp.type='file'; inp.accept='.json';
   inp.onchange = async () => {
     try{
-      const d = migrate(JSON.parse(await inp.files[0].text()));
+      const raw = JSON.parse(await inp.files[0].text()), d = migrate(raw);
       const ids = new Set(data.transactions.map(t=>t.id)), tids = new Set(data.trips.map(t=>t.id)), cids=new Set(data.categories.map(c=>c.id));
-      const nt = d.transactions.filter(t=>!ids.has(t.id)), ntr = d.trips.filter(t=>!tids.has(t.id));
-      d.categories.filter(c=>!cids.has(c.id)).forEach(c=>data.categories.push(c));
-      data.transactions.push(...nt); data.trips.push(...ntr); changed(); render();
-      toast(`Pridaných ${nt.length} transakcií a ${ntr.length} jázd`);
+      // duplicity: rovnaké id alebo rovnaký obsah (jazda: dátum + stav km; transakcia: dátum + typ + suma + popis)
+      const tripSig = t => t.date+'|'+(+t.kmStart)+'|'+(+t.kmEnd), txSig = t => t.date+'|'+t.type+'|'+r2(+t.amount)+'|'+descKey(t.description);
+      const haveTrip = new Set(data.trips.map(tripSig)), haveTx = new Set(data.transactions.map(txSig));
+      let dupT=0, dupX=0, locked=0;
+      const ntr = d.trips.filter(t=>{ if(tids.has(t.id) || haveTrip.has(tripSig(t))){ dupT++; return false; } if(data.closedMonths[ym(t.date)]){ locked++; return false; } haveTrip.add(tripSig(t)); return true; });
+      const nt = d.transactions.filter(t=>{ if(ids.has(t.id) || haveTx.has(txSig(t))){ dupX++; return false; } haveTx.add(txSig(t)); return true; });
+      const used = new Set(nt.map(t=>t.categoryId));
+      d.categories.filter(c=>!cids.has(c.id) && used.has(c.id)).forEach(c=>data.categories.push(c));
+      ntr.forEach(t=>{ t.purpose = usePurpose(t.purpose); });
+      nt.forEach(t=>{ t.description = useDesc(t.description); });
+      const V=data.settings.vehicle, fm=((raw.settings||{}).vehicle||{}).fuelByMonth||{}; V.fuelByMonth ||= {};
+      for(const m in fm) if(V.fuelByMonth[m]==null && fm[m]>0) V.fuelByMonth[m]=fm[m];
+      data.transactions.push(...nt); data.trips.push(...ntr);
+      if(ntr.length){ state.tab='trips'; state.tripMonth = ym(ntr[0].date); data.settings.year = +ntr[0].date.slice(0,4); }
+      changed(); render();
+      alert(`Import hotový.\n\nPridané: ${ntr.length} jázd, ${nt.length} transakcií.`+(dupT||dupX?`\nPreskočené duplicity (už v aplikácii sú): ${dupT} jázd, ${dupX} transakcií.`:'')+(locked?`\nPreskočené jazdy v uzavretom mesiaci: ${locked}.`:''));
     }catch(err){ alert('Chyba: '+err.message); }
   };
   inp.click();
