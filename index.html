@@ -758,7 +758,9 @@ function rolling12(){
 
 /* Kniha jázd */
 const tripKm = t => Math.max(0, (t.kmEnd||0) - (t.kmStart||0));
-const tripFuel = t => t.business ? tripKm(t) * (t.consumption||0)/100 * (t.fuelPrice||0) : 0;
+/* Cena PHM jazdy: v otvorenom mesiaci vždy podľa ceny mesiaca (Cena PHM mesiac), v uzavretom mesiaci zafixovaná pri uzávierke */
+const tripFuelPrice = t => data.closedMonths[ym(t.date)] ? (t.fuelPrice||0) : fuelFor(t.date);
+const tripFuel = t => t.business ? tripKm(t) * (t.consumption||0)/100 * tripFuelPrice(t) : 0;
 const tripKmComp = t => t.business ? tripKm(t) * (t.rate||0) : 0;
 function rateFor(date){ const V=data.settings.vehicle, r=V.ratesByYear||{}, y=+String(date).slice(0,4); const ys=Object.keys(r).map(Number).filter(k=>k<=y).sort((a,b)=>b-a); if(ys.length) return r[ys[0]]; const any=Object.keys(r).map(Number).sort((a,b)=>a-b); return any.length ? r[any[0]] : (V.rate||0); }
 function fuelFor(date){ const V=data.settings.vehicle, f=V.fuelByMonth||{}, m=String(date).slice(0,7); const ks=Object.keys(f).filter(k=>k<=m && f[k]>0).sort(); return ks.length ? f[ks.at(-1)] : (V.fuelPrice||0); }
@@ -1139,7 +1141,7 @@ function viewTrips(){
     ${closed?`<div class="closed-banner"><b>🔒 ${MONTHS[mi]} ${m.slice(0,4)} je uzavretý</b> <span>${fmtDate(closed.closedAt.slice(0,10))} · náhrady ${eur(closed.amount)} · ${closed.paidAt?`<span class="pill pill-b">zaplatené ${fmtDate(closed.paidAt)}</span>`:`<span class="pill pill-p">čaká na úhradu</span> <button class="small" data-act="mark-paid">Označiť ako zaplatené</button>`}</span></div>`:''}
     ${gap}
     <div class="tablewrap"><table><thead><tr><th>Dátum</th><th>Trasa</th><th>Účel cesty</th><th>Druh</th><th class="num">Zač. km</th><th class="num">Konc. km</th><th class="num">Km</th><th class="num">€/l</th><th class="num">Náhrada PHM</th><th class="num">Náhrada za km</th><th class="num">Spolu</th><th></th></tr></thead><tbody>
-    ${list.map(t=>`<tr class="${t.business?'trip-b':'trip-p'}"><td>${fmtDate(t.date)}${t.dateTo&&t.dateTo!==t.date?' – '+fmtDate(t.dateTo):''}</td><td class="wrap">${esc(t.route)}</td><td class="wrap">${esc(t.purpose)}</td><td>${t.business?'<span class="pill pill-b">služobná</span>':'<span class="pill pill-p">súkromná</span>'}</td><td class="num">${num(t.kmStart)}</td><td class="num">${num(t.kmEnd)}</td><td class="num">${num(tripKm(t))}</td><td class="num">${t.business?num3(t.fuelPrice):''}</td><td class="num">${t.business?eur(tripFuel(t)):''}</td><td class="num">${t.business?eur(tripKmComp(t)):''}</td><td class="num">${t.business?eur(tripFuel(t)+tripKmComp(t)):''}</td><td>${closed?'':`<button class="small" data-act="edit-trip" data-id="${t.id}">Upraviť</button>`}</td></tr>`).join('') || '<tr><td colspan="12" class="muted">V tomto mesiaci zatiaľ nie sú jazdy.</td></tr>'}
+    ${list.map(t=>`<tr class="${t.business?'trip-b':'trip-p'}"><td>${fmtDate(t.date)}${t.dateTo&&t.dateTo!==t.date?' – '+fmtDate(t.dateTo):''}</td><td class="wrap">${esc(t.route)}</td><td class="wrap">${esc(t.purpose)}</td><td>${t.business?'<span class="pill pill-b">služobná</span>':'<span class="pill pill-p">súkromná</span>'}</td><td class="num">${num(t.kmStart)}</td><td class="num">${num(t.kmEnd)}</td><td class="num">${num(tripKm(t))}</td><td class="num">${t.business?num3(tripFuelPrice(t)):''}</td><td class="num">${t.business?eur(tripFuel(t)):''}</td><td class="num">${t.business?eur(tripKmComp(t)):''}</td><td class="num">${t.business?eur(tripFuel(t)+tripKmComp(t)):''}</td><td>${closed?'':`<button class="small" data-act="edit-trip" data-id="${t.id}">Upraviť</button>`}</td></tr>`).join('') || '<tr><td colspan="12" class="muted">V tomto mesiaci zatiaľ nie sú jazdy.</td></tr>'}
     </tbody><tfoot>
       <tr class="trip-total"><td colspan="6">Spolu ${MONTHS[mi]}: <span class="pill pill-b">služobné ${num(tt.kmB)} km</span> <span class="pill pill-p">súkromné ${num(tt.kmP)} km</span></td><td class="num">${num(tt.kmB+tt.kmP)}</td><td></td><td class="num">${eur(tt.fuel)}</td><td class="num">${eur(tt.kmc)}</td><td class="num">${eur(tt.total)}</td><td></td></tr>
     </tfoot></table></div>
@@ -1152,7 +1154,6 @@ function viewTrips(){
       <label>Začiatočný km<input name="kmStart" inputmode="numeric" value="${list.at(-1)?.kmEnd ?? startKm}" required></label>
       <label>Konečný km<input name="kmEnd" inputmode="numeric" required></label>
       <label>alebo počet km<input name="km" inputmode="numeric" placeholder="napr. 35"></label>
-      <label>Cena PHM €/l<input name="fuelPrice" inputmode="decimal" value="${String(fuelFor(nextTripDate(m, list))).replace('.',',')}"></label>
       <label>&nbsp;<button class="primary" style="width:100%">Pridať jazdu</button></label>
     </form>`}
     <datalist id="dl-purpose">${purposes.map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
@@ -1166,12 +1167,11 @@ afterRender.trips = () => {
   const f = $('#trip-add'); if(!f) return;
   const sync = () => { const s=parseNum(f.kmStart.value), k=parseNum(f.km.value); if(k) f.kmEnd.value = s + k; };
   f.km.addEventListener('input', sync); f.kmStart.addEventListener('input', sync);
-  f.date.addEventListener('change', ()=>{ if(f.date.value) f.fuelPrice.value = String(fuelFor(f.date.value)).replace('.',','); });
   f.purpose.addEventListener('change', ()=>{ f.business.value = normTxt(f.purpose.value).startsWith('sukrom') ? '0' : '1'; });
   f.addEventListener('submit', e => {
     e.preventDefault();
     const V = data.settings.vehicle;
-    const t = { id:uid(), date:f.date.value, dateTo:f.date.value, route:f.route.value.trim(), purpose:usePurpose(f.purpose.value), business:f.business.value==='1', kmStart:parseNum(f.kmStart.value), kmEnd:parseNum(f.kmEnd.value), fuelPrice:parseNum(f.fuelPrice.value), rate:rateFor(f.date.value), consumption:V.consumption };
+    const t = { id:uid(), date:f.date.value, dateTo:f.date.value, route:f.route.value.trim(), purpose:usePurpose(f.purpose.value), business:f.business.value==='1', kmStart:parseNum(f.kmStart.value), kmEnd:parseNum(f.kmEnd.value), fuelPrice:fuelFor(f.date.value), rate:rateFor(f.date.value), consumption:V.consumption };
     if(data.closedMonths[ym(t.date)]){ alert('Mesiac '+ym(t.date)+' je uzavretý. Jazdu doň nemožno pridať.'); return; }
     if(t.kmEnd <= t.kmStart){ alert('Konečný stav km musí byť väčší ako začiatočný.'); return; }
     data.trips.push(t); state.tripMonth = ym(t.date); changed(); render();
@@ -1188,11 +1188,11 @@ function tripDialog(t){
     <label>Druh<select name="business"><option value="1" ${t.business?'selected':''}>služobná</option><option value="0" ${t.business?'':'selected'}>súkromná</option></select></label>
     <label>Začiatočný km<input name="kmStart" value="${t.kmStart}"></label>
     <label>Konečný km<input name="kmEnd" value="${t.kmEnd}"></label>
-    <label>Cena PHM €/l<input name="fuelPrice" value="${String(t.fuelPrice).replace('.',',')}"></label>
+    <label>Cena PHM €/l<input value="${num3(tripFuelPrice(t))}" disabled title="Berie sa z poľa Cena PHM pre mesiac jazdy"></label>
     <label>Sadzba €/km<input name="rate" value="${String(t.rate).replace('.',',')}"></label>
     <label>Spotreba l/100 km<input name="consumption" value="${String(t.consumption).replace('.',',')}"></label>
   </div><div class="toolbar" style="margin:14px 0 0"><button type="button" class="danger" data-dlg="delete">Zmazať</button><span class="spacer"></span><button value="cancel" formnovalidate>Zrušiť</button><button class="primary" value="ok">Uložiť</button></div>`,
-  form => { const f=Object.fromEntries(new FormData(form)); Object.assign(t,{date:f.date,dateTo:f.dateTo||f.date,route:f.route.trim(),purpose:usePurpose(f.purpose),business:f.business==='1',kmStart:parseNum(f.kmStart),kmEnd:parseNum(f.kmEnd),fuelPrice:parseNum(f.fuelPrice),rate:parseNum(f.rate),consumption:parseNum(f.consumption)}); changed(); render(); },
+  form => { const f=Object.fromEntries(new FormData(form)); Object.assign(t,{date:f.date,dateTo:f.dateTo||f.date,route:f.route.trim(),purpose:usePurpose(f.purpose),business:f.business==='1',kmStart:parseNum(f.kmStart),kmEnd:parseNum(f.kmEnd),rate:parseNum(f.rate),consumption:parseNum(f.consumption)}); changed(); render(); },
   () => { if(confirm('Zmazať jazdu?')){ data.trips=data.trips.filter(x=>x.id!==t.id); changed(); render(); return true; } });
 }
 function findTripExpense(m){
@@ -1234,6 +1234,7 @@ function closeMonth(){
   else { const y=+m.slice(0,4), mo=+m.slice(5,7), next = mo===12 ? (y+1)+'-01-01' : y+'-'+String(mo+1).padStart(2,'0')+'-01';
     tx={id:uid(), type:'expense', date:next, categoryId: catById('cestovne')?'cestovne':data.categories.find(c=>c.type==='expense').id, description:`Cestovné náhrady ${String(mo).padStart(2,'0')}/${y}`, amount:tt.total, vatRate:0, doc:'', note:`Kniha jázd ${MONTHS[mo-1]} ${y}: ${tt.kmB} služobných km`, recurring:false, tripMonth:m};
     data.transactions.push(tx); }
+  list.forEach(t=>{ t.fuelPrice = fuelFor(t.date); }); // zafixovať cenu PHM uzavretého mesiaca
   data.closedMonths[m] = {closedAt:new Date().toISOString(), amount:tt.total, txId:tx.id, kmB:tt.kmB, paidAt:null};
   changed(); render(); payDialog(m);
 }
@@ -1271,7 +1272,7 @@ function printTrips(){
   <div class="ph"><div><b>${esc(S.companyName)}</b>, IČO: ${esc(S.ico)}</div><div>Rok: ${y} · Dňa: ${last}.${mo}.${y}</div>
   <div>Vozidlo EČV: <b>${esc(V.ecv)}</b> · Typ: ${esc(V.type)} · Druh: ${esc(V.kind)}</div><div>PHM: ${esc(V.fuel)} · Normovaná spotreba: ${num(V.consumption)} l/100 km · Stav km k začiatku mesiaca: ${list[0]?num(list[0].kmStart):'–'}</div>${V.driver?`<div>Vodič: ${esc(V.driver)}</div>`:''}</div>
   <table><thead><tr><th>Dátum odchodu</th><th>Dátum príchodu</th><th>Trasa</th><th>Účel cesty</th><th>Začiatočný stav km</th><th>Koncový stav km</th><th>Rozdiel km</th><th>€/l</th><th>Sadzba €/km</th><th>Náhrada za PHM</th><th>Náhrada za km</th></tr></thead><tbody>
-  ${list.map(t=>`<tr><td>${fmtDate(t.date)}</td><td>${fmtDate(t.dateTo||t.date)}</td><td>${esc(t.route)}</td><td>${esc(t.purpose)}</td><td style="text-align:right">${t.kmStart}</td><td style="text-align:right">${t.kmEnd}</td><td style="text-align:right">${tripKm(t)}</td><td style="text-align:right">${t.business?num3(t.fuelPrice):'0'}</td><td style="text-align:right">${t.business?num3(t.rate):'0'}</td><td style="text-align:right">${num(r2(tripFuel(t)))}</td><td style="text-align:right">${num(r2(tripKmComp(t)))}</td></tr>`).join('')}
+  ${list.map(t=>`<tr><td>${fmtDate(t.date)}</td><td>${fmtDate(t.dateTo||t.date)}</td><td>${esc(t.route)}</td><td>${esc(t.purpose)}</td><td style="text-align:right">${t.kmStart}</td><td style="text-align:right">${t.kmEnd}</td><td style="text-align:right">${tripKm(t)}</td><td style="text-align:right">${t.business?num3(tripFuelPrice(t)):'0'}</td><td style="text-align:right">${t.business?num3(t.rate):'0'}</td><td style="text-align:right">${num(r2(tripFuel(t)))}</td><td style="text-align:right">${num(r2(tripKmComp(t)))}</td></tr>`).join('')}
   <tr><td colspan="6"><b>km za mesiac</b> (služobné ${tt.kmB}, súkromné ${tt.kmP})</td><td style="text-align:right"><b>${tt.kmB+tt.kmP}</b></td><td></td><td></td><td style="text-align:right"><b>${num(tt.fuel)}</b></td><td style="text-align:right"><b>${num(tt.kmc)}</b></td></tr>
   <tr><td colspan="9"><b>Náhrada celkom</b></td><td colspan="2" style="text-align:right"><b>${eur(tt.total)}</b></td></tr></tbody></table>
   <div class="sign"><span>Vyhotovil: ____________________</span><span>Schválil: ____________________</span></div>`;
@@ -1453,14 +1454,14 @@ function viewSettings(){
       <button class="small" style="margin-top:6px" data-act="add-rate-year">+ Pridať rok</button>
       <p class="note">Platí pre celý rok; ak rok chýba, použije sa posledný zadaný.</p></div>
     <div><h3 style="margin-top:0">Cena PHM €/l podľa mesiaca – ${year()}</h3>
-      <table><tbody>${MONTHS.map((mn,i)=>{ const k=year()+'-'+String(i+1).padStart(2,'0'), val=V.fuelByMonth?.[k]; return `<tr><td>${mn}</td><td class="num"><input data-fuel-month="${k}" inputmode="decimal" style="width:90px;text-align:right" value="${val!=null?String(val).replace('.',','):''}" placeholder="${num3(fuelFor(k+'-01'))}"></td></tr>`; }).join('')}</tbody></table>
-      <p class="note">Prázdny mesiac preberá cenu z predchádzajúceho mesiaca (sivé číslo). Iný rok zvolíte hore pri „Rok“.</p></div>
+      <table><tbody>${MONTHS.map((mn,i)=>{ const k=year()+'-'+String(i+1).padStart(2,'0'), val=V.fuelByMonth?.[k]; return `<tr><td>${mn}</td><td class="num"><input data-fuel-month="${k}" ${data.closedMonths[k]?'disabled title="Mesiac je uzavretý"':''} inputmode="decimal" style="width:90px;text-align:right" value="${val!=null?String(val).replace('.',','):''}" placeholder="${num3(fuelFor(k+'-01'))}"></td></tr>`; }).join('')}</tbody></table>
+      <p class="note">Cena platí pre všetky služobné jazdy mesiaca a zmena ich hneď prepočíta. Prázdny mesiac preberá cenu z predchádzajúceho mesiaca (sivé číslo). Uzavretý mesiac má cenu zafixovanú. Iný rok zvolíte hore pri „Rok“.</p></div>
   </div>
   <h3>Účely ciest</h3>
   <div class="tablewrap"><table><tbody>${(V.purposes||[]).map((p,i)=>{ const n=data.trips.filter(t=>t.purpose===p).length; return `<tr><td><input data-purpose="${i}" value="${esc(p)}" style="width:100%;min-width:220px"></td><td class="num muted note">${n?n+' jázd':''}</td><td>${n?'':`<button class="small danger" data-act="del-purpose" data-i="${i}" title="Zmazať">✕</button>`}</td></tr>`; }).join('')}</tbody></table></div>
   <button class="small" style="margin-top:6px" data-act="add-purpose">+ Pridať účel</button>
   <p class="note">Tieto účely sa ponúkajú pri zápise jazdy. Premenovanie zmení účel aj vo všetkých zapísaných jazdách. Ak účel premenujete na už existujúci, oba sa zlúčia do jedného. Účel začínajúci slovom „súkromne“ sa zapíše ako súkromná jazda.</p>
-  <p class="note">Nové jazdy dostanú sadzbu podľa roka a cenu PHM podľa mesiaca svojho dátumu. Pri zmene sa aplikácia spýta, či prepočítať aj už zapísané jazdy. Každú jazdu možno upraviť aj samostatne.</p></div></details>
+  <p class="note">Cena PHM sa pri jazdách vždy berie z ceny mesiaca. Sadzbu €/km dostanú nové jazdy podľa roka; pri jej zmene sa aplikácia spýta, či prepočítať aj už zapísané jazdy.</p></div></details>
   </div>
 
   ${descSectionHTML()}
@@ -1567,7 +1568,7 @@ $('#main').addEventListener('change', e => {
     changed(); render(); return; }
   if(el.dataset.rateYear){ const y=el.dataset.rateYear, v=parseNum(el.value); if(v>0){ data.settings.vehicle.ratesByYear[y]=v; applyToTrips('rate', y, v, 'rok '+y); } changed(); render(); return; }
   if(el.dataset.fuelMonth){ const m=el.dataset.fuelMonth, V=data.settings.vehicle; V.fuelByMonth ||= {};
-    if(el.value.trim()===''){ delete V.fuelByMonth[m]; } else { const v=parseNum(el.value); if(v>0){ V.fuelByMonth[m]=v; applyToTrips('fuelPrice', m, v, MONTHS[+m.slice(5,7)-1].toLowerCase()+' '+m.slice(0,4)); } }
+    if(el.value.trim()===''){ delete V.fuelByMonth[m]; } else { const v=parseNum(el.value); if(v>0){ V.fuelByMonth[m]=v; } }
     changed(); render(); return; }
   if(el.dataset.cmp){ const v=el.value.trim(); data.settings.compare[el.dataset.cmp] = v==='' && CMP_AUTO.includes(el.dataset.cmp) ? null : parseNum(v); changed(); render(); return; }
   if(el.dataset.tax){ data.settings.tax[el.dataset.tax] = el.dataset.tax==='projection' ? el.value : parseNum(el.value); changed(); render(); return; }
